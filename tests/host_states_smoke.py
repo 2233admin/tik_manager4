@@ -142,6 +142,28 @@ def Xform "Tree" {
         restored = list(ed.segments(from_sequencer(m.root)))
         assert [(a, b) for a, b, *_ in restored] == [(0, 4), (4, 16)]
         assert restored[1][3].origin == 1001 and cut["global_start_time"] is None
+        for n in (59, 64, 69):
+            assert image.save(str(directory / f"rain.{n:04d}.png"))
+        plate = make_clip(m, shot, next(entry for entry in collect(m, shot) if isinstance(entry[2], dict)))
+        cut["tracks"]["children"][0]["children"] = [plate]
+        seq = to_sequencer(cut, m.root)
+        assert [el.filename for el in seq.sequence_editor.strips[0].elements] == [
+            "rain.0059.png",
+            "rain.0064.png",
+            "rain.0069.png",
+        ]
+        assert list(ed.segments(from_sequencer(m.root)))[0][3].duration == 3
+        ed.reference(plate).update(rate=25, available_range=ed.span(0, 15, 25))
+        plate["source_range"] = ed.span(3, 9, 25)
+        plate["metadata"][ed.TAG]["history"] = [
+            dict(time="2026-10-01", author="Reviewer", status="需修改", frame=64, note="颜色")
+        ]
+        to_sequencer(cut, m.root)
+        frames = list(ed.segments(from_sequencer(m.root)))
+        assert [(s, e) for s, e, *_ in frames] == [(0, 2), (2, 7), (7, 9)]
+        assert [len(item["metadata"][ed.TAG]["history"]) for _, _, item, _ in frames] == [0, 1, 0]
+        assert [item["metadata"][ed.TAG]["first"] for _, _, item, _ in frames] == [59, 64, 69]
+        print("PASS held images, sampled image sequence and trimmed holds")
         print("PASS", host, "OTIO native sequencer edit, start frame, gap and project media", flush=True)
 
 

@@ -416,10 +416,18 @@ class PlaylistView(W.QWidget):
             self.populate(index)
 
     def relink(self):
-        path = W.QFileDialog.getOpenFileName(self, "关联本地文件", str(self.manager.root))[0]
+        self.player.pause()
+        row = self.row
+        item = self.parts[row][2]
+        if ed.is_gap(item):
+            raise ValueError("请选择可关联的媒体片段")
+        if "target_url_base" in ed.reference(item):
+            path = W.QFileDialog.getExistingDirectory(self, "关联序列帧目录", str(self.manager.root))
+        else:
+            path = W.QFileDialog.getOpenFileName(self, "关联本地文件", str(self.manager.root))[0]
         if path:
-            self.library.relink(self.key, self.track, self.row, path)
-            self.populate(self.row)
+            self.library.relink(self.key, self.track, row, path)
+            self.populate(row, frame=self.player.slider.value())
 
     def review(self):
         self.player.pause()

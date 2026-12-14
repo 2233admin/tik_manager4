@@ -15,7 +15,7 @@ with TemporaryDirectory(prefix="tik-edit-") as temp:
     import tik_manager4
     from tik_manager4.objects import editorial as ed
     from tik_manager4.objects.playlists import Playlists
-    from tik_manager4.objects.review_media import collect, make_clip, source_frame
+    from tik_manager4.objects.review_media import collect, make_clip, sequence_ref, source_frame
     from tik_manager4.objects.shot_states import ShotStates
     from tik_manager4.ui.main import MainUI
     from tik_manager4.ui.Qt import QtWidgets as W, QtGui
@@ -58,6 +58,23 @@ with TemporaryDirectory(prefix="tik-edit-") as temp:
     sequence = native.tracks[0][2].media_reference
     assert isinstance(sequence, otio.schema.ImageSequenceReference)
     assert sequence.target_url_for_image_number(1).endswith("frame.0084.png")
+    paths = {n: m.root / f"rain.{n:04d}.png" for n in range(59, 100, 5)}
+    reference = sequence_ref(paths, m.root, 25)
+    ref = otio.adapters.read_from_string(json.dumps(reference))
+    assert ref.number_of_images_in_sequence() == 9
+    assert ref.target_url_for_image_number(5).endswith("rain.0084.png")
+    assert ref.presentation_time_for_image_number(5).rescaled_to(25).value == 5
+    reference.update(rate=25, available_range=ed.span(0, 45, 25))
+    held = ed.clip("held", reference, 45, 25, meta={"frames": list(paths)})
+    assert [ed.media_path(held, m.root, i) for i in range(45)] == [
+        p for p in paths.values() for _ in range(5)
+    ]
+    assert source_frame(held, 1) == 59 and source_frame(held, 26) == 84
+    held["source_range"] = ed.span(3, 9, 25)
+    assert list(ed.sequence_samples(held)) == [(3, 2), (5, 5), (10, 2)]
+    signed = {-1: m.root / "clip.-0001.png", 0: m.root / "clip.0000.png"}
+    signed_ref = otio.adapters.read_from_string(json.dumps(sequence_ref(signed, m.root, 25)))
+    assert signed_ref.target_url_for_image_number(0).endswith("clip.-0001.png")
     assert native.tracks[0][2].metadata[ed.TAG]["history"][0]["frame"] == 84
     sound_cut = ed.new("linked", 25)
     sound_cut["tracks"]["children"][0]["children"].extend(
@@ -201,6 +218,27 @@ with TemporaryDirectory(prefix="tik-edit-") as temp:
     w.detail.open_timeline(exported)
     assert w.detail.key != key and w.detail.table.rowCount() == 3
     assert len(w.detail.library.timeline(w.detail.key)["tracks"]["children"]) == 2
+    panel = w.detail
+    panel.player.scrub(1010)
+    assert panel.row == 2 and panel.player.view.frame == 84
+    original = panel.player.view.current()
+    moved = m.root / "新位置"
+    moved.mkdir()
+    for n in [83, 85]:
+        assert image.save(str(moved / f"frame.{n:04d}.png"))
+    with patch.object(W.QFileDialog, "getExistingDirectory", return_value=str(moved)):
+        with test.assertRaisesRegex(FileNotFoundError, "0084"):
+            panel.relink()
+        current = panel.library.timeline(panel.key)["tracks"]["children"][0]["children"][2]
+        assert ed.media_path(current, m.root, 1) == original
+        assert image.save(str(moved / "frame.0084.png"))
+        panel.relink()
+    assert panel.player.view.current() == moved / "frame.0084.png"
+    assert panel.player.slider.value() == 1010 and "灯光" in panel.history.toPlainText()
+    moved_file = panel.library.export(panel.key, m.root / "relocated.otio")
+    moved_ref = otio.adapters.read_from_file(str(moved_file)).tracks[0][2].media_reference
+    assert moved_ref.target_url_for_image_number(1) == "新位置/frame.0084.png"
+    print("PASS: sparse timing, signed frame numbers, sequence relink, missing-frame rollback and review")
     w.detail.reload(foreign_key)
     assert "离线" in w.detail.player.view.image.text()
     w.detail.player.play_loop.click()

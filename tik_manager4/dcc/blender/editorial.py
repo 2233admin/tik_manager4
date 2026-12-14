@@ -1,6 +1,7 @@
 """Native OTIO handoff for the Blender Sequencer. Never clear an existing edit."""
 
 import json
+import math
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -43,9 +44,52 @@ def _call(operator, scene, **kwargs):
             raise RuntimeError("请检查 Blender 版本和剪辑场景，当前 OTIO 操作不可用")
 
 
+def _image_cuts(item, root):
+    """VSE consumes one file per sample. Preserve slower sequences as timed stills."""
+    ref = ed.reference(item)
+    if "target_url_base" not in ref:
+        yield item
+        return
+    src = ed.timing(item)
+    ratio = ed.image_rate(ref) / src.fps
+    if math.isclose(ratio, 1):
+        yield item
+        return
+    for cursor, duration in ed.sequence_samples(item):
+        frame = ed.sequence_frame(item, cursor)
+        path = ed.media_path(item, root, cursor)
+        if not path.is_file():
+            raise FileNotFoundError(f"序列缺帧 {path.name}")
+        still = dict(
+            OTIO_SCHEMA="ExternalReference.1",
+            target_url=path.as_posix(),
+            available_range=ed.span(0, duration, src.fps),
+            metadata={},
+        )
+        meta = dict(item.get("metadata", {}).get(ed.TAG, {}), first=frame, still=True)
+        meta.pop("frames", None)
+        meta.pop("occurrence", None)
+        if "history" in meta:
+            meta["history"] = [note for note in meta["history"] if note["frame"] == frame]
+        image = ed.clip(path.name, still, duration, src.fps, meta=meta)
+        image["enabled"] = item.get("enabled", True)
+        yield image
+
+
+def _image_tracks(timeline, root):
+    stack = timeline["tracks"]
+    tracks = []
+    for track in stack["children"]:
+        if track["kind"] == "Video":
+            clips = [entry for item in track["children"] for entry in _image_cuts(item, root)]
+            track = dict(track, children=clips)
+        tracks.append(track)
+    return dict(timeline, tracks=dict(stack, children=tracks))
+
+
 def to_sequencer(timeline, root):
     video = ed.validate(timeline)
-    timeline = ed.with_sound(timeline)
+    timeline = _image_tracks(ed.with_sound(timeline), root)
     fps = ed.frame_rate(timeline)
     # Blender otherwise places an untimed track at frame 1, while OTIO starts at zero.
     if timeline.get("global_start_time") is None:

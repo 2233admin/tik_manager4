@@ -63,7 +63,7 @@ def collect(manager, task):
             visited.add(real)
             match = SEQUENCE.fullmatch(path.stem)
             if ext in STILLS and match:
-                group = path.with_name(match[1] + "#" * len(match[2]) + ext)
+                group = path.with_name(match[1] + "#" * len(match[2].lstrip("-")) + ext)
                 groups.setdefault((role, folder, group), {})[int(match[2])] = real
             else:
                 singles.append((role, path.relative_to(folder).as_posix(), real))
@@ -126,8 +126,9 @@ def sequence_ref(paths, root, fps):
         name_suffix=name.suffix,
         start_frame=first,
         frame_step=step,
-        frame_zero_padding=len(match[2]),
-        rate=fps,
+        frame_zero_padding=len(match[2].lstrip("-")),
+        # OTIO divides the reference rate by the filename increment to get images per second.
+        rate=fps * step,
         missing_frame_policy="error",
         available_range=ed.span(0, len(numbers), fps),
     )
@@ -210,12 +211,11 @@ def make_clip(manager, task, entry, selection=None):
 
 
 def source_frame(item, index):
+    if "target_url_base" in ed.reference(item):
+        return ed.sequence_frame(item, index)
     meta = item.get("metadata", {}).get(ed.TAG, {})
     numbers = meta.get("frames")
     if numbers and index < len(numbers):
         return numbers[index]
-    ref = ed.reference(item)
-    if "target_url_base" in ref:
-        return ref["start_frame"] + index * ref.get("frame_step", 1)
     first = meta["first"] if "first" in meta else ed.timing(item).origin
     return first + (0 if meta.get("still") else index)

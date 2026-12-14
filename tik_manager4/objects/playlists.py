@@ -177,14 +177,23 @@ class Playlists(ProjectFile):
     def relink(self, key, track, index, path):
         """Change just the selected occurrence, retaining trims, timing and comments."""
         path = Path(path).resolve(strict=True)
-        if not path.is_file() or path.suffix.lower() not in ed.MOVIES | ed.STILLS:
-            raise ValueError("请指定视频或图片")
         with self.edit(key) as timeline:
             item = timeline["tracks"]["children"][track]["children"][index]
             ref = ed.reference(item)
-            if ed.is_gap(item) or ref.get("OTIO_SCHEMA") not in ("ExternalReference.1", "MissingReference.1"):
-                raise ValueError("只支持重新关联单文件媒体")
             name = path.relative_to(self.root) if path.is_relative_to(self.root) else path
+            if ref.get("OTIO_SCHEMA") == "ImageSequenceReference.1":
+                if not path.is_dir():
+                    raise ValueError("请选择序列帧所在的目录")
+                ref["target_url_base"] = name.as_posix().rstrip("/") + "/"
+                for cursor, _ in ed.sequence_samples(item):
+                    source = ed.media_path(item, self.root, cursor)
+                    if not source.is_file():
+                        raise FileNotFoundError(f"序列缺帧 {source.name}")
+                return
+            if ed.is_gap(item) or ref.get("OTIO_SCHEMA") not in ("ExternalReference.1", "MissingReference.1"):
+                raise ValueError("请选择可关联的媒体片段")
+            if not path.is_file() or path.suffix.lower() not in ed.MOVIES | ed.STILLS:
+                raise ValueError("请指定视频或图片")
             ref.update(OTIO_SCHEMA="ExternalReference.1", target_url=name.as_posix())
             meta = item.setdefault("metadata", {}).setdefault(ed.TAG, {})
             for field in (

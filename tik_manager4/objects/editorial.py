@@ -207,11 +207,35 @@ def local_path(url, folder):
     return (Path(folder) / url).resolve()
 
 
+def image_rate(ref):
+    return rate(ref) / ref.get("frame_step", 1)
+
+
+def sequence_frame(item, index):
+    """Convert a media time offset to a file number, including held image samples."""
+    ref = reference(item)
+    ordinal = math.floor(index * image_rate(ref) / timing(item).fps + 1e-7)
+    return ref["start_frame"] + ordinal * ref.get("frame_step", 1)
+
+
+def sequence_samples(item):
+    """Yield the first media index and visible duration of each distinct image."""
+    src = timing(item)
+    ratio = image_rate(reference(item)) / src.fps
+    cursor = src.offset
+    stop = cursor + src.duration
+    while cursor < stop:
+        ordinal = math.floor(cursor * ratio + 1e-7)
+        end = min(stop, max(cursor + 1, math.ceil((ordinal + 1) / ratio - 1e-7)))
+        yield cursor, end - cursor
+        cursor = end
+
+
 def media_path(item, root, index=0):
     ref = reference(item)
     if "target_url_base" in ref:
-        frame = ref["start_frame"] + ref.get("frame_step", 1) * index
-        number = str(frame).zfill(ref.get("frame_zero_padding", 0))
+        frame = sequence_frame(item, index)
+        number = ("-" if frame < 0 else "") + str(abs(frame)).zfill(ref.get("frame_zero_padding", 0))
         name = ref["name_prefix"] + number + ref["name_suffix"]
         if any(t in name for t in ("/", "\\", ":", "\x00")):
             raise ValueError("序列帧文件名不能包含目录")
@@ -316,6 +340,7 @@ def validate(timeline):
                             type(ref["start_frame"]) is not int
                             or type(ref.get("frame_step", 1)) is not int
                             or ref.get("frame_step", 1) < 1
+                            or type(ref.get("frame_zero_padding", 0)) is not int
                             or not 0 <= ref.get("frame_zero_padding", 0) <= 16
                         ):
                             raise ValueError("图像序列步长或补零位数无效")
