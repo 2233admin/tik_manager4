@@ -273,6 +273,7 @@ def test_io(tmp_path):
 
 def test_getting_home_dir(monkeypatch):
     """Test the utils module."""
+    monkeypatch.delenv("TIK_PROFILE_ROOT", raising=False)
     # test get_home_dir
     # monkeypatch the os.getenv function
     monkeypatch.setenv("HOME", "/home/user")

@@ -14,7 +14,7 @@ with TemporaryDirectory(prefix="tik-scene-test-") as temp:
     for key in ("USERPROFILE", "HOME"):
         if key in os.environ:
             os.environ["TIK_ORIGINAL_" + key] = os.environ[key]
-    os.environ.update(USERPROFILE=temp, HOME=temp, QT_QPA_PLATFORM="offscreen")
+    os.environ.update(USERPROFILE=temp, HOME=temp, TIK_PROFILE_ROOT=temp, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
     from tik_manager4.ui.Qt import QtWidgets, QtCore
     from tik_manager4.objects.shot_states import ShotStates, digest

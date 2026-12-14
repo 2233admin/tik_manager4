@@ -41,7 +41,7 @@ with TemporaryDirectory(prefix="tik-output-test-") as temp:
     for key in ("USERPROFILE", "HOME"):
         if key in os.environ:
             os.environ["TIK_ORIGINAL_" + key] = os.environ[key]
-    os.environ.update(USERPROFILE=temp, HOME=temp)
+    os.environ.update(USERPROFILE=temp, HOME=temp, TIK_PROFILE_ROOT=temp)
     import tik_manager4
     from tik_manager4.ui.Qt import QtWidgets
     from tik_manager4.objects import shot_outputs as jobs

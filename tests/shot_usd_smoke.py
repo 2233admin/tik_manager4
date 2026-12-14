@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 folder = Path(os.environ["TIK_SMOKE_DIR"]).resolve()
 folder.mkdir(parents=True, exist_ok=True)
+os.environ["TIK_PROFILE_ROOT"] = str(folder)
 phase = os.environ["PHASE"]
 os.environ["TIK_DCC"] = "houdini" if phase == "Fx" else "blender"
 if phase == "Fx":

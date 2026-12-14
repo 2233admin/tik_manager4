@@ -12,7 +12,7 @@ from unittest import TestCase
 
 test = TestCase()
 with TemporaryDirectory() as temp:
-    os.environ.update(USERPROFILE=temp, HOME=temp, QT_QPA_PLATFORM="offscreen")
+    os.environ.update(USERPROFILE=temp, HOME=temp, TIK_PROFILE_ROOT=temp, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
     from tik_manager4.ui.Qt import QtWidgets, QtCore
     from tik_manager4.objects.shot_states import ShotStates

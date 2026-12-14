@@ -5,7 +5,7 @@ from pathlib import Path
 from copy import deepcopy
 
 with tempfile.TemporaryDirectory() as root:
-    os.environ.update(USERPROFILE=root, HOME=root, QT_QPA_PLATFORM="offscreen")
+    os.environ.update(USERPROFILE=root, HOME=root, TIK_PROFILE_ROOT=root, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
     from tik_manager4.ui.Qt import QtWidgets
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])

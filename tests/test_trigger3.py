@@ -5,7 +5,6 @@ Run under mayapy with tikworks on PYTHONPATH:
     mayapy -m pytest tests/test_trigger3.py -q
 """
 
-import shutil
 from pathlib import Path
 
 import pytest
@@ -32,12 +31,6 @@ def tik3(tmp_path):
 
     common = tmp_path / "common"
     common.mkdir()
-    user_path = Path.home() / "TikManager4"
-    backup = tmp_path / "user_backup"
-    if user_path.exists():
-        shutil.copytree(str(user_path), str(backup))
-        shutil.rmtree(str(user_path))
-    user_path.mkdir(parents=True, exist_ok=True)
     tik = tik_manager4.initialize("trigger3", common_folder=str(common))
     tik.user.set("Admin", "1234")
     project = tmp_path / "project"
@@ -45,9 +38,6 @@ def tik3(tmp_path):
     tik.set_project(str(project))
     yield tik
     vcs.host.detach()
-    shutil.rmtree(str(user_path), ignore_errors=True)
-    if backup.exists():
-        shutil.copytree(str(backup), str(user_path))
 
 
 class _Feedback:

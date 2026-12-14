@@ -7,6 +7,12 @@ import pytest
 from tik_manager4.ui.dialog import feedback
 
 
+def test_profile_isolated(tik, isolated_profile):
+    """Keep settings and the default project under the fixture's directory."""
+    assert Path(tik.user.user_directory) == isolated_profile / "TikManager4"
+    assert Path(tik.project.absolute_path) == isolated_profile / "TM4_default"
+
+
 def test_reinitializing_user(tik):
     """Tests validating the user information (again)"""
     tik.project.__init__()

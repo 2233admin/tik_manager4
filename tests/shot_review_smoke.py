@@ -8,7 +8,7 @@ from unittest import TestCase
 
 test = TestCase()
 with TemporaryDirectory(prefix="tik-review-test-") as temp:
-    os.environ.update(HOME=temp, USERPROFILE=temp, QT_QPA_PLATFORM="offscreen")
+    os.environ.update(HOME=temp, USERPROFILE=temp, TIK_PROFILE_ROOT=temp, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
     from tik_manager4.ui.Qt import QtWidgets, QtGui, QtCore
     from tik_manager4.objects.shot_states import ShotStates, digest
