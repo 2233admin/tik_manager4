@@ -21,6 +21,8 @@ python -m venv .venv
 
 **Linux 和 macOS**
 
+Ubuntu 精简环境缺少 Qt 图形库时，可先运行 `sudo apt-get update` 和 `sudo apt-get install libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0`。桌面版需要图形会话。
+
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install ".[usd]"
