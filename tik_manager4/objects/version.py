@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from tik_manager4.core import utils
+from tik_manager4.core.usd_layers import write_alias
 from tik_manager4.core.constants import ObjectType, ColorCodes, ValidationResult, ValidationState, BranchingModes
 from tik_manager4.core.settings import Settings
 from tik_manager4.mixins.localize import LocalizeMixin
@@ -248,17 +249,7 @@ class PublishVersion(Settings, LocalizeMixin):
             if publish_path.suffix.startswith(".usd"):
                 live_element_name = f"{element_type.upper()}_{self._name}.usda"
                 live_path = live_folder / live_element_name
-                if publish_path.suffix.startswith(".usd"):
-                    utils.write_unprotect(live_path)
-                    with open(live_path, "w") as f:
-                        f.write(f"""#usda 1.0
-(
-    subLayers = [
-            @{str(publish_path).replace(str(Path(self.get_abs_project_path()).parent), "../")}@
-    ]
-)
-                                    """)
-                    utils.write_protect(live_path)
+                write_alias(publish_path, live_path)
             # if it's any other file type (not usd)
             else:
                 live_element_name = f"{element_type.upper()}_{self._name}{publish_path.suffix}"
@@ -277,7 +268,7 @@ class PublishVersion(Settings, LocalizeMixin):
             _data["elements"].append({
                 "name": element_data["name"],
                 "type": element_type,
-                "suffix": element_data["suffix"],
+                "suffix": live_path.suffix,
                 "path": relative_path.as_posix(),
                 "bundled": element_data["bundled"],
                 "bundle_info": element_data["bundle_info"],
@@ -343,17 +334,7 @@ class PublishVersion(Settings, LocalizeMixin):
             if publish_path.suffix.startswith(".usd"):
                 promoted_element_name = f"{element_type.upper()}_{self._name}.usda"
                 promoted_path = promoted_folder / promoted_element_name
-                if publish_path.suffix.startswith(".usd"):
-                    utils.write_unprotect(promoted_path)
-                    with open(promoted_path, "w") as f:
-                        f.write(f"""#usda 1.0
-(
-    subLayers = [
-            @{str(publish_path).replace(str(Path(self.get_abs_project_path()).parent), "../")}@
-    ]
-)
-                                                """)
-                    utils.write_protect(promoted_path)
+                write_alias(publish_path, promoted_path)
             # if it's any other file type (not usd)
             else:
                 promoted_element_name = f"{element_type.upper()}_{self._name}{publish_path.suffix}"
@@ -370,7 +351,7 @@ class PublishVersion(Settings, LocalizeMixin):
             _data["elements"].append({
                 "name": element_data["name"],
                 "type": element_type,
-                "suffix": element_data["suffix"],
+                "suffix": promoted_path.suffix,
                 "path": relative_path.as_posix(),
                 "bundled": element_data.get("bundled", False),
                 "bundle_info": element_data.get("bundle_info", {}),

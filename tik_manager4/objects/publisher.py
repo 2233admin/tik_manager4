@@ -508,7 +508,7 @@ class SnapshotPublisher(Publisher):
         """
         self._source_path = value
 
-    def resolve(self):
+    def resolve(self, element_type="snapshot"):
         """Resolve the file name for the snapshot.
 
         Returns:
@@ -529,7 +529,12 @@ class SnapshotPublisher(Publisher):
         snapshot_extractor.source_path = abs_path
         snapshot_extractor.extension = Path(abs_path).suffix
 
-        self._resolved_extractors = {"snapshot": snapshot_extractor}
+        if element_type != "snapshot":
+            if element_type != "usd" or Path(abs_path).suffix.lower() != ".usdc":
+                raise ValueError("Only pre-exported USD products are supported")
+            snapshot_extractor.name = element_type
+            snapshot_extractor.nice_name = "USD"
+        self._resolved_extractors = {element_type: snapshot_extractor}
         self._resolved_validators = {}
 
         # we need to explicityly scan the publishes.
@@ -556,7 +561,7 @@ class SnapshotPublisher(Publisher):
             "thumbnails", thumbnail_name
         )
         Path(thumbnail_path).parent.mkdir(parents=True, exist_ok=True)
-        extension = self._resolved_extractors["snapshot"].extension or "Bundle"
+        extension = next(iter(self._resolved_extractors.values())).extension or "Bundle"
         self._dcc_handler.text_to_image(
             extension, thumbnail_path, *(thumbnail_resolution), color="cyan"
         )

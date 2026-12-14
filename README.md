@@ -5,6 +5,8 @@
 ------------------------------------------------------------------------------------
 [**Tik Manager**](https://tik-manager.com/) is a Python-based Pipeline and Project Management platform designed for VFX and Animation Projects.
 
+This fork includes a shot State Manager for standalone Blender and Houdini handoffs. See the [workflow guide](STATE_MANAGER.md), [USD setup and tests](USD_HANDOFF.md) and [Prism feature comparison](PRISM_ALIGNMENT.md).
+
 The primary objective of Tik Manager 4 is to maintain simplicity for small projects while offering the flexibility needed to handle more complex and larger-scale endeavors.
 
 As with its predecessor, Tik Manager v4 remains cross-platform and cross-DCC (Digital Content Creation).
