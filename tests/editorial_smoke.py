@@ -83,6 +83,16 @@ with TemporaryDirectory(prefix="tik-edit-") as temp:
     audio = otio.adapters.read_from_file(str(sound)).tracks[1]
     assert audio.kind == "Audio" and audio[0].source_range.start_time.value == 3
     assert audio[0].duration().value == 41 and audio[1].duration().value == 6
+    timecoded = ed.clip(
+        "plate",
+        dict(
+            OTIO_SCHEMA="ExternalReference.1", target_url="plate.mov", available_range=ed.span(1001, 100, 25)
+        ),
+        12,
+        25,
+        1005,
+    )
+    assert source_frame(timecoded, ed.timing(timecoded).offset) == 1005
     track = otio.schema.Track(name="A1", kind=otio.schema.TrackKind.Audio)
     tr = otio.opentime.TimeRange(
         otio.opentime.RationalTime(0, 48000), otio.opentime.RationalTime(21120, 48000)

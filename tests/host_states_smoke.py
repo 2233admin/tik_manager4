@@ -133,6 +133,15 @@ def Xform "Tree" {
         result_parts = list(ed.segments(result))
         assert [(a, b) for a, b, *_ in result_parts] == [(1001, 1005), (1005, 1017)]
         assert ed.media_path(result_parts[1][2], m.root) == directory / "clip.png"
+        assert all(s.directory.startswith("//") for s in edit.sequence_editor.strips if s.type == "IMAGE")
+        cut["global_start_time"] = None
+        clip["source_range"]["start_time"]["value"] = 1001
+        ed.reference(clip)["available_range"]["start_time"]["value"] = 1001
+        untimed = to_sequencer(cut, m.root)
+        assert untimed.frame_start == 0 and untimed.frame_end == 15
+        restored = list(ed.segments(from_sequencer(m.root)))
+        assert [(a, b) for a, b, *_ in restored] == [(0, 4), (4, 16)]
+        assert restored[1][3].origin == 1001 and cut["global_start_time"] is None
         print("PASS", host, "OTIO native sequencer edit, start frame, gap and project media", flush=True)
 
 

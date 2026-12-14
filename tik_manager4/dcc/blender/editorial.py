@@ -1,6 +1,7 @@
 """Native OTIO handoff for the Blender Sequencer. Never clear an existing edit."""
 
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -9,6 +10,31 @@ import bpy
 from tik_manager4.objects import editorial as ed
 
 KEY = "tik_cut_metadata"
+TIMECODES = "tik_cut_timecodes"
+
+
+def _media_key(path, root):
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
+
+
+def _relative_sources(scene, root):
+    """Only edit newly imported strips in a saved project, never another scene's audio."""
+    if not bpy.data.filepath or not Path(bpy.data.filepath).resolve().is_relative_to(root):
+        return
+    for strip in scene.sequence_editor.strips:
+        owner, field = strip, "filepath"
+        if strip.type == "IMAGE":
+            field = "directory"
+        elif strip.type == "SOUND":
+            owner = strip.sound
+            if not owner or owner.users > 1:
+                continue
+        elif strip.type != "MOVIE":
+            continue
+        source = Path(bpy.path.abspath(getattr(owner, field))).resolve()
+        if source.is_relative_to(root):
+            relative = bpy.path.relpath(str(source))
+            setattr(owner, field, relative + os.sep if field == "directory" else relative)
 
 
 def _call(operator, scene, **kwargs):
@@ -20,24 +46,35 @@ def _call(operator, scene, **kwargs):
 def to_sequencer(timeline, root):
     video = ed.validate(timeline)
     timeline = ed.with_sound(timeline)
+    fps = ed.frame_rate(timeline)
+    # Blender otherwise places an untimed track at frame 1, while OTIO starts at zero.
+    if timeline.get("global_start_time") is None:
+        timeline = dict(timeline, global_start_time=ed.rational(0, fps))
     media = {}
+    origins = {}
     size = None
     end = None
-    for i in video:
+    for i, track in enumerate(timeline["tracks"]["children"]):
         for start, stop, item, src in ed.segments(timeline, i):
-            end = max(stop, end or stop)
+            end = max(stop, end) if end is not None else stop
             if ed.is_gap(item):
                 continue
             path = ed.media_path(item, root, src.offset)
             if not path or not path.is_file():
                 raise FileNotFoundError(f"请先关联离线媒体 {item.get('name', '')}")
+            key = _media_key(path, root)
+            code = track["kind"] + "/" + key
+            origin = ed.rational(src.origin, src.fps)
+            if origins.setdefault(code, origin) != origin:
+                origins[code] = None
+            if i not in video:
+                continue
             info = item.get("metadata", {}).get(ed.TAG)
             if info:
                 size = size or info.get("size")
-                media.setdefault(str(path), []).append(info)
+                media.setdefault(key, []).append(info)
     if end is None:
         raise ValueError("时间线为空")
-    fps = ed.frame_rate(timeline)
     scene = bpy.data.scenes.new(timeline["name"] or "Edit")
     window = bpy.context.window
     old = window.scene
@@ -56,10 +93,12 @@ def to_sequencer(timeline, root):
             _call(bpy.ops.wm.otio_import, scene, filepath=str(path), relative_path=False)
         if not list(scene.sequence_editor.strips):
             raise ValueError("Blender 没有读到可用片段")
-        scene.frame_start = round((timeline.get("global_start_time") or {}).get("value", 1))
+        _relative_sources(scene, root)
+        scene.frame_start = round(timeline["global_start_time"]["value"])
         scene.frame_end = max(scene.frame_start, end - 1)
         scene.frame_set(scene.frame_start)
         scene[KEY] = json.dumps(media, ensure_ascii=False)
+        scene[TIMECODES] = json.dumps(origins, ensure_ascii=False)
         workspace.sequencer_scene = scene
         return scene
     except Exception:
@@ -79,10 +118,21 @@ def from_sequencer(root):
         timeline = ed.read(path, root, external=True)
     # A path can occur more than once. Never attach one review to a different use of it.
     media = json.loads(scene.get(KEY, "{}"))
-    for i in ed.validate(timeline):
+    origins = json.loads(scene.get(TIMECODES, "{}"))
+    for i, track in enumerate(timeline["tracks"]["children"]):
         for _, _, item, src in ed.segments(timeline, i):
             path = ed.media_path(item, root, src.offset)
-            matches = media.get(str(path), [])
-            if len(matches) == 1:
-                item.setdefault("metadata", {})[ed.TAG] = matches[0]
+            if path is None:
+                continue
+            key = _media_key(path, root)
+            matches = media.get(key, media.get(str(path), []))
+            if track["kind"] == "Video" and len(matches) == 1:
+                item.setdefault("metadata", {}).setdefault(ed.TAG, matches[0])
+            # VSE can reset source timecodes to zero. Keep the edit's new in/out points.
+            origin = origins.get(track["kind"] + "/" + key)
+            if origin and origin["value"] and src.origin == 0:
+                start = ed.whole(ed.units(origin, src.fps))
+                ed.reference(item)["available_range"] = ed.span(start, src.capacity, src.fps)
+                item["source_range"] = ed.span(start + src.offset, src.duration, src.fps)
+    ed.validate(timeline)
     return timeline

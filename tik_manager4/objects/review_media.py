@@ -217,4 +217,5 @@ def source_frame(item, index):
     ref = ed.reference(item)
     if "target_url_base" in ref:
         return ref["start_frame"] + index * ref.get("frame_step", 1)
-    return meta.get("first", 0) + (0 if meta.get("still") else index)
+    first = meta["first"] if "first" in meta else ed.timing(item).origin
+    return first + (0 if meta.get("still") else index)
