@@ -5,7 +5,7 @@ from pathlib import Path
 from tik_manager4.objects import shot_outputs as jobs
 from tik_manager4.objects.shot_states import FORMATS, ShotStates
 from tik_manager4.objects.shot_profile import shot_spec
-from tik_manager4.ui.dialog.shot_options import Templates, Plan, Intake
+from tik_manager4.ui.dialog.shot_options import Templates, Plan, Intake, button
 from tik_manager4.ui.dialog.scene_handoff import (
     SceneBuilder,
     ScenePanel,
@@ -72,12 +72,17 @@ class Products(W.QDialog):
     def __init__(self, task, parent):
         super().__init__(parent)
         self.task = task
+        self.owner = parent
         self.setWindowTitle(f"{task.name} · 发布文件")
         self.resize(1010, 410)
         layout = W.QVBoxLayout(self)
         self.search = W.QLineEdit()
         self.search.setPlaceholderText("按工作名、格式、版本、发布人或备注筛选")
-        layout.addWidget(self.search)
+        self.department = W.QComboBox()
+        self.department.addItem("全部工种")
+        self.department.addItems(list(task.categories))
+        self.latest = W.QCheckBox("每种文件只看最新版")
+        parent.line(layout, self.department, self.search, self.latest)
         self.table = W.QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["工作", "发布版", "类型", "发布人", "文件", "备注"])
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
@@ -114,6 +119,7 @@ class Products(W.QDialog):
                             self.table.setItem(i, j, cell)
         self.info = W.QLabel()
         self.info.setTextFormat(QtCore.Qt.PlainText)
+        self.info.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
         self.dest = W.QComboBox()
@@ -122,19 +128,28 @@ class Products(W.QDialog):
         self.inspect_button = TikButton(text="检查 USD 结构")
         self.inspect_button.setAutoDefault(False)
         self.inspect_button.clicked.connect(self.inspect)
+        locate = [("在版本栏查看", self.locate)] if parent.workspace else []
         parent.line(
             layout,
+            *locate,
             self.inspect_button,
             ("复制文件路径", self.copy),
             ("打开所在目录", self.open_path),
-            "接收工种",
+            "接收到",
             self.dest,
             ("添加指定版接收", self.receive),
         )
         self.table.cellDoubleClicked.connect(lambda *_: self.open_path())
         self.table.itemSelectionChanged.connect(self.describe)
         self.search.textChanged.connect(self.filter_items)
+        self.department.currentIndexChanged.connect(self.filter_items)
+        self.latest.toggled.connect(self.filter_items)
         self.filter_items("")
+
+    def locate(self):
+        if self.current():
+            work, pub, element = self.records[self.table.currentRow()]
+            return self.owner.workspace.locate(work, pub.version, element=element["type"])
 
     def receive(self):
         path = self.current()
@@ -149,23 +164,29 @@ class Products(W.QDialog):
             if not version:
                 raise ValueError("未找到对应的工作版本")
             source = work.get_abs_project_path(version.scene_path)
-            owner = self.parent()
+            owner = self.owner
             owner.manager.queue(
                 source, "Input", self.dest.currentText(), element=element["type"], policy=pub.version
             )
             owner.kind.setCurrentIndex(0)
             owner.refresh()
-            owner.tabs.setCurrentIndex(0)
+            owner.show_tab(0)
             owner.table.selectRow(len(owner.manager.rows) - 1)
-            self.accept()
+            if not owner.workspace:
+                self.accept()
         except Exception as exc:
             self.info.setText(str(exc))
 
-    def filter_items(self, text):
-        hits = []
-        for i in range(len(self.paths)):
+    def filter_items(self, text=None):
+        hits, seen = [], set()
+        words = (text if isinstance(text, str) else self.search.text()).casefold().split()
+        for i, (work, _, element) in enumerate(self.records):
             data = " ".join(self.table.item(i, j).text() for j in range(6)).casefold()
-            match = all(word in data for word in text.casefold().split())
+            key = (work.id, element["type"])
+            match = (not self.latest.isChecked() or key not in seen) and all(word in data for word in words)
+            if self.department.currentIndex() and work.category != self.department.currentText():
+                match = False
+            seen.add(key)
             self.table.setRowHidden(i, not match)
             if match:
                 hits.append(i)
@@ -199,47 +220,58 @@ class Products(W.QDialog):
 
     def open_path(self):
         if self.current() and self.current().parent.is_dir():
-            self.parent().open_folder(self.current().parent)
+            self.owner.open_folder(self.current().parent)
 
 
 class StateManager(W.QDialog):
-    def __init__(self, project, parent=None):
+    def __init__(self, project, parent=None, workspace=None):
         super().__init__(parent)
+        self.workspace = workspace
+        if workspace:
+            self.setWindowFlags(QtCore.Qt.Widget)
         self.manager = ShotStates(project)
         self.setWindowTitle("State Manager  ·  " + self.manager.root.name)
         self.jump = None
-        self.resize(1240, 800)
+        self.resize(1240, 740)
         self.setAcceptDrops(True)
         layout = W.QVBoxLayout(self)
         self.sequence, self.shot = W.QLineEdit("SQ01"), W.QLineEdit("SH001")
         self.start, self.end, self.fps = W.QLineEdit("1"), W.QLineEdit("100"), W.QLineEdit("25")
         self.shots, self.files = W.QComboBox(), W.QComboBox()
         self.shots.setMinimumWidth(165)
-        self.files.setMinimumWidth(335)
+        self.files.setMinimumWidth(190 if workspace else 400)
         self.files.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.summary = W.QLabel()
-        self.line(
+        self.current_task = W.QLabel()
+        self.current_task.setTextFormat(QtCore.Qt.PlainText)
+        self.current_task.setMinimumWidth(100)
+        self.current_task.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+        self.files.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Fixed)
+        self.shots.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.task_bar = self.line(
             layout,
-            "当前镜头",
-            self.shots,
+            "当前任务" if workspace else "当前镜头",
+            self.current_task if workspace else self.shots,
             self.summary,
             ("镜头参数", self.settings),
-            ("主界面定位", self.locate),
-            ("项目路径模板", self.templates),
+            ("刷新", self.reload_all) if workspace else ("定位镜头", self.locate),
+            ("路径模板", self.templates),
         )
         self.inspect_button = TikButton(text="检查场景与引用")
         self.inspect_button.setAutoDefault(False)
         self.inspect_button.clicked.connect(lambda: self.safe(self.scene_panel))
-        self.line(
-            layout,
-            "工作版本",
-            self.files,
-            self.inspect_button,
-            ("发布文件", self.products),
-            ("素材库", lambda: self.media(library=True)),
-            ("媒体对照", self.media),
-            ("复制路径", self.copy_path),
-            ("打开目录", self.open_work),
+        links = (
+            [("在版本栏查看", self.locate)]
+            if workspace
+            else [
+                ("发布文件", self.products),
+                ("素材库", lambda: self.media(library=True)),
+                ("媒体对照", self.media),
+                ("刷新", self.reload_all),
+            ]
+        )
+        self.file_bar = self.line(
+            layout, "工作版本", self.files, self.inspect_button, *links, self.folders()
         )
         self.tabs = W.QTabWidget()
         layout.addWidget(self.tabs, 1)
@@ -248,6 +280,8 @@ class StateManager(W.QDialog):
             page = W.QWidget()
             self.tabs.addTab(page, title)
             panels.append(W.QVBoxLayout(page))
+        if workspace:
+            self.tabs.tabBar().hide()
         queue, works, create = panels
         self.cat, self.label = W.QComboBox(), W.QLineEdit("Main")
         self.cat.addItems(self.manager.departments())
@@ -273,7 +307,7 @@ class StateManager(W.QDialog):
         self.line(
             create, "宽", self.width_input, "高", self.height_input, "前预留", self.pre, "后预留", self.post
         )
-        create.addWidget(W.QLabel("勾选要建立的工种。选项来自 Tik 项目中启用的镜头工种。"))
+        create.addWidget(W.QLabel("工种"))
         self.departments = W.QListWidget()
         self.departments.setMaximumHeight(190)
         for name in self.manager.departments():
@@ -281,9 +315,7 @@ class StateManager(W.QDialog):
             item.setCheckState(QtCore.Qt.Checked)
             self.departments.addItem(item)
         create.addWidget(self.departments)
-        create.addWidget(
-            W.QLabel("切换镜头会带入该镜头的参数。新建前请填写新镜头号，编辑已有镜头请用上方「镜头参数」。")
-        )
+        self.shot.setToolTip("填写新镜号。修改已有镜头请用「镜头参数」。")
         create.addStretch(1)
         self.line(
             works,
@@ -297,8 +329,16 @@ class StateManager(W.QDialog):
         )
         self.work_search = W.QLineEdit()
         self.work_search.setPlaceholderText("按工作名、工种、软件、创建者或版本说明查找")
+        self.department = W.QComboBox()
+        self.department.currentIndexChanged.connect(self.filter_works)
         self.latest_only = W.QCheckBox("每项只看最新版")
-        self.line(works, self.work_search, self.latest_only, ("在系统中打开所选文件", self.launch_work))
+        self.line(
+            works,
+            self.department,
+            self.work_search,
+            self.latest_only,
+            ("在系统中打开所选文件", self.launch_work),
+        )
         self.works = W.QTableWidget(0, 5)
         self.works.setHorizontalHeaderLabels(["工作文件", "工种", "软件", "创建者", "版本说明"])
         self.works.horizontalHeader().setStretchLastSection(True)
@@ -312,9 +352,7 @@ class StateManager(W.QDialog):
         self.latest_only.toggled.connect(self.filter_works)
         self.files.currentIndexChanged.connect(self.select_file)
         works.addWidget(self.works)
-        works.addWidget(
-            W.QLabel("双击用系统默认程序打开工作文件。拖入单个文件可预览入库名称和版本，原件保留。")
-        )
+        self.works.setToolTip("双击打开，拖入文件可复制入库")
         self.dest = W.QComboBox()
         self.dest.addItems(self.manager.departments())
         self.dest.setCurrentText("Fx")
@@ -324,22 +362,14 @@ class StateManager(W.QDialog):
         self.kind.addItems(["全部步骤", "接收", "发布", "本地渲染", "视口拍屏"])
         self.line(
             queue,
-            "范围",
             self.scope,
             self.kind,
-            ("＋ 发布工作快照", lambda: self.queue("Publish")),
+            ("＋ 发布快照", lambda: self.queue("Publish")),
             "接收工种",
             self.dest,
             ("＋ 接收快照", lambda: self.queue("Input")),
-            ("接收版本", self.pin),
-            ("步骤备注", self.comment),
-        )
-        self.line(
-            queue,
             ("＋ 本地渲染…", lambda: self.setup_output("Render")),
             ("＋ 视口拍屏…", lambda: self.setup_output("Playblast")),
-            ("编辑出图步骤…", self.setup_output),
-            ("对照选中产物", self.compare_output),
         )
         self.table = W.QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
@@ -350,45 +380,48 @@ class StateManager(W.QDialog):
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setColumnWidth(0, 70)
-        self.table.setColumnWidth(1, 265)
+        self.table.setColumnWidth(1, 244)
         self.table.setColumnWidth(2, 147)
         self.table.setColumnWidth(3, 116)
-        self.table.setColumnWidth(5, 300)
+        self.table.setColumnWidth(5, 278)
         self.table.verticalHeader().setDefaultSectionSize(36)
         queue.addWidget(self.table, 1)
         self.batch = W.QLineEdit()
-        self.batch.setPlaceholderText("本次发布说明。单步备注优先。")
+        self.batch.setMaximumWidth(435)
+        self.batch.setPlaceholderText("批次说明")
+        self.batch.setToolTip("单步备注优先")
+        self.steps = self.actions(
+            "步骤",
+            (
+                ("上移", lambda: self.edit(-1)),
+                ("下移", lambda: self.edit(1)),
+                ("启用 / 停用", lambda: self.edit(0)),
+                ("步骤备注", self.comment),
+                ("打开产物目录", lambda: self.reveal(self.selected())),
+                ("移除步骤", lambda: self.edit(None)),
+            ),
+        )
+        self.configure = button("编辑步骤", lambda: self.safe(self.configure_selected))
+        self.compare = button("对照产物", lambda: self.safe(self.compare_output))
         self.line(
             queue,
             self.batch,
-            ("上移", lambda: self.edit(-1)),
-            ("下移", lambda: self.edit(1)),
-            ("启用 / 停用", lambda: self.edit(0)),
-            ("移除步骤", lambda: self.edit(None)),
-        )
-        self.line(
-            queue,
+            self.steps,
+            self.configure,
+            self.compare,
             ("预览队列", self.plan),
             ("检查队列", self.inspect),
-            ("执行选中步骤", lambda: self.execute(self.selected())),
+            ("执行选中", lambda: self.execute(self.selected())),
             ("执行可见队列", self.execute),
         )
-        self.message = W.QLabel(
-            "从上到下执行可见的启用项。接收只写文件，更新场景请用上方「检查场景与引用」。"
-        )
+        self.message = W.QLabel()
         self.message.setTextFormat(QtCore.Qt.PlainText)
         self.message.setWordWrap(True)
+        self.message.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         layout.addWidget(self.message)
-        self.line(
-            layout,
-            ("项目目录", lambda: self.open_folder(self.manager.root)),
-            ("镜头目录", lambda: self.folder("")),
-            ("接收目录", lambda: self.folder("Inputs")),
-            ("缓存目录", lambda: self.folder("Cache")),
-            ("渲染目录", lambda: self.folder("Render")),
-            ("审片目录", lambda: self.folder("Review")),
-            ("刷新", self.reload_all),
-        )
+        self.table.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.step_menu)
+        self.table.itemSelectionChanged.connect(self.update_actions)
         self.table.cellDoubleClicked.connect(lambda row, col: self.safe(lambda: self.reveal(row)))
         self.table.cellClicked.connect(self.follow_source)
         self.shots.currentIndexChanged.connect(self.select_shot)
@@ -398,6 +431,68 @@ class StateManager(W.QDialog):
         self.cat.currentIndexChanged.connect(self.update_name)
         self.reload_shots()
         self.refresh()
+
+    def show_tab(self, index):
+        if self.workspace:
+            self.workspace.setCurrentIndex((self.workspace.QUEUE, self.workspace.WORK)[index])
+        else:
+            self.tabs.setCurrentIndex(index)
+
+    def reject(self):
+        if self.workspace:
+            self.workspace.reset()
+        else:
+            super().reject()
+
+    def actions(self, text, entries):
+        control = TikButton(text=text)
+        control.setAutoDefault(False)
+        menu = W.QMenu(control)
+        for label, callback in entries:
+            menu.addAction(label).triggered.connect(lambda checked=False, fn=callback: self.safe(fn))
+        control.setMenu(menu)
+        return control
+
+    def folders(self):
+        return self.actions(
+            "目录",
+            (
+                ("工作目录", self.open_work),
+                ("复制工作路径", self.copy_path),
+                ("项目目录", lambda: self.open_folder(self.manager.root)),
+                ("镜头目录", lambda: self.folder("")),
+                ("接收目录", lambda: self.folder("Inputs")),
+                ("缓存目录", lambda: self.folder("Cache")),
+                ("渲染目录", lambda: self.folder("Render")),
+                ("审片目录", lambda: self.folder("Review")),
+            ),
+        )
+
+    def step_menu(self, pos):
+        row = self.table.rowAt(pos.y())
+        if row >= 0:
+            self.table.selectRow(row)
+            self.steps.menu().popup(self.table.viewport().mapToGlobal(pos))
+
+    def update_actions(self):
+        index = self.table.currentRow()
+        valid = 0 <= index < len(self.manager.rows) and not self.table.isRowHidden(index)
+        row = self.manager.rows[index] if valid else {}
+        output = row.get("action") in jobs.ACTIONS
+        title = {"Input": "接收版本", "Publish": "步骤备注"}.get(row.get("action"), "编辑步骤")
+        self.configure.setText("出图设置" if output else title)
+        self.configure.setEnabled(valid)
+        self.steps.setEnabled(valid)
+        self.compare.setEnabled(bool(output and row.get("output")))
+
+    def configure_selected(self):
+        action = self.manager.rows[self.selected()]["action"]
+        if action in jobs.ACTIONS:
+            self.setup_output()
+        elif action == "Input":
+            self.pin()
+        else:
+            self.comment()
 
     def task(self):
         task = self.shots.currentData()
@@ -409,6 +504,8 @@ class StateManager(W.QDialog):
         self.manager = ShotStates(self.manager.project)
         self.reload_shots()
         self.refresh()
+        if self.workspace:
+            self.workspace.show_page()
 
     def select_file(self, index):
         suffix = Path(self.files.currentData() or "").suffix.lower()
@@ -443,6 +540,11 @@ class StateManager(W.QDialog):
             key = Path(self.files.itemData(i + 1)).parent
             data = " ".join(self.works.item(i, j).text() for j in range(5)).casefold()
             match = (not self.latest_only.isChecked() or key not in seen) and all(w in data for w in words)
+            if (
+                self.department.currentIndex() > 0
+                and self.works.item(i, 1).text() != self.department.currentText()
+            ):
+                match = False
             seen.add(key)
             self.works.setRowHidden(i, not match)
             if match:
@@ -461,6 +563,7 @@ class StateManager(W.QDialog):
             self.table.setRowHidden(i, not matches or bool(action and row["action"] != action))
         if self.table.currentRow() >= 0 and self.table.isRowHidden(self.table.currentRow()):
             self.table.setCurrentCell(-1, -1)
+        self.update_actions()
 
     def visible(self):
         return {i for i in range(self.table.rowCount()) if not self.table.isRowHidden(i)}
@@ -468,13 +571,13 @@ class StateManager(W.QDialog):
     def settings(self):
         if ShotSettings(self.task(), self).exec_():
             self.reload_all()
-            self.message.setText("已更新 Tik 镜头记录，未修改场景。")
+            self.message.setText("已保存镜头参数")
 
     def templates(self):
         if Templates(self.manager.project, self).exec_():
             self.update_name()
             self.refresh()
-            self.message.setText("项目模板已保存，旧文件保留原位置。")
+            self.message.setText("已保存项目模板")
 
     def scene_panel(self):
         path = self.work_path()
@@ -486,9 +589,9 @@ class StateManager(W.QDialog):
         if dialog.queued:
             self.kind.setCurrentIndex(0)
             self.refresh()
-            self.tabs.setCurrentIndex(0)
+            self.show_tab(0)
             self.table.selectRow(dialog.export_index)
-            self.message.setText("USD 导出步骤已保存，可预览后执行。")
+            self.message.setText("USD 导出已加入队列")
         if dialog.new_file:
             self.reload_all()
             self.files.setCurrentIndex(max(0, self.files.findData(str(dialog.new_file))))
@@ -517,12 +620,10 @@ class StateManager(W.QDialog):
         if dialog.exec_():
             self.kind.setCurrentIndex(0)
             self.refresh()
-            self.tabs.setCurrentIndex(0)
+            self.show_tab(0)
             self.table.selectRow(dialog.index)
             self.follow_source(dialog.index)
-            self.message.setText(
-                f"已保存 {dialog.count} 个出图步骤。点击「执行选中步骤」开始，双击产物可打开目录。"
-            )
+            self.message.setText(f"已保存 {dialog.count} 个出图步骤")
 
     def compare_output(self):
         row = self.manager.rows[self.selected()]
@@ -530,6 +631,9 @@ class StateManager(W.QDialog):
             raise ValueError("请选择已有产物的渲染或拍屏步骤")
         path = self.manager.path(row["output"])
         work, _, _ = self.manager.resolve(row)
+        if self.workspace:
+            self.workspace.review(work.parent_task, path)
+            return
         dialog = ShotMedia(self.manager, work.parent_task, self)
         try:
             dialog.select_output(path)
@@ -569,7 +673,19 @@ class StateManager(W.QDialog):
             self.safe(lambda: self.add(urls[0].toLocalFile()))
             event.acceptProposedAction()
 
+    def set_task(self, task):
+        self.shots.blockSignals(True)
+        self.shots.clear()
+        if task:
+            self.shots.addItem(f"{task.parent_sub.name} / {task.name}", task)
+        self.shots.blockSignals(False)
+        self.select_shot()
+
     def reload_shots(self, preferred=None):
+        if self.workspace:
+            selected = self.workspace.host.tasks_mcv.task_view.get_selected_item()
+            self.set_task(selected.task if selected else None)
+            return
         key = preferred or self.shots.currentText()
         parent = self.parent()
         if not key and hasattr(parent, "tasks_mcv"):
@@ -591,6 +707,17 @@ class StateManager(W.QDialog):
 
     def select_shot(self, *args):
         task = self.shots.currentData()
+        previous = (
+            self.department.currentText() if task and task.id == getattr(self, "_task_id", None) else ""
+        )
+        self._task_id = task.id if task else None
+        self.department.blockSignals(True)
+        self.department.clear()
+        self.department.addItem("全部工种")
+        if task:
+            self.department.addItems(list(task.categories))
+            self.department.setCurrentText(previous)
+        self.department.blockSignals(False)
         if task:
             if self.shots.currentText() != getattr(self, "_active_shot", None):
                 self._active_shot = self.shots.currentText()
@@ -611,7 +738,10 @@ class StateManager(W.QDialog):
             meta = dict(task.metadata.get_all_items())
             for key, field in zip(("start_frame", "end_frame", "fps"), (self.start, self.end, self.fps)):
                 field.setText(str(meta.get(key, "")))
-        self.summary.setText(task_summary(task) if task else "请先新建镜头")
+        missing = "请在左侧选择任务" if self.workspace else "请先新建镜头"
+        self.summary.setText(task_summary(task) if task else missing)
+        self.current_task.setText(self.shots.currentText())
+        self.current_task.setToolTip(task.path if task else "")
         self.list_works()
         self.filter_rows()
         self.update_name()
@@ -686,6 +816,11 @@ class StateManager(W.QDialog):
         Products(task, self).exec_()
 
     def locate(self):
+        if self.workspace:
+            work, version = self.manager.project.find_work_by_absolute_path(str(self.work_path()))
+            if not work or not version:
+                raise ValueError("找不到工作版本")
+            return self.workspace.locate(work, version)
         task = self.shots.currentData()
         if task:
             self.jump = (task.parent_sub.id, task.id, self.cat.currentText())
@@ -728,18 +863,25 @@ class StateManager(W.QDialog):
             return
         errors = self.manager.preflight(self.visible())
         self.refresh()
-        self.message.setText(" / ".join(errors) if errors else "检查通过，未写入文件。")
+        self.message.setText(" / ".join(errors) if errors else "检查通过")
 
     def line(self, layout, *items):
-        box = W.QHBoxLayout()
-        layout.addLayout(box)
+        row = W.QWidget()
+        row.setSizePolicy(W.QSizePolicy.Preferred, W.QSizePolicy.Fixed)
+        box = W.QHBoxLayout(row)
+        box.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(row)
         for item in items:
             if isinstance(item, tuple):
                 button = TikButton(text=item[0])
                 button.setAutoDefault(False)
                 button.clicked.connect(lambda checked=False, fn=item[1]: self.safe(fn))
                 item = button
-            box.addWidget(W.QLabel(item) if isinstance(item, str) else item)
+            if isinstance(item, str):
+                item = W.QLabel(item)
+                item.setSizePolicy(W.QSizePolicy.Fixed, W.QSizePolicy.Preferred)
+            box.addWidget(item)
+        return row
 
     def safe(self, fn):
         try:
@@ -767,7 +909,7 @@ class StateManager(W.QDialog):
             if not self.width_input.text() or not self.height_input.text():
                 raise ValueError("请同时填写宽高，或同时留空以继承分辨率")
             settings["resolution"] = [int(self.width_input.text()), int(self.height_input.text())]
-        self.manager.shot(
+        task = self.manager.shot(
             self.sequence.text(),
             self.shot.text(),
             int(self.start.text()),
@@ -776,6 +918,9 @@ class StateManager(W.QDialog):
             categories=categories,
             settings=settings,
         )
+        if self.workspace:
+            self.workspace.created(task)
+            return
         self.reload_shots(self.sequence.text() + " / " + self.shot.text())
         self.message.setText("已创建 " + self.shot.text())
 
@@ -797,8 +942,8 @@ class StateManager(W.QDialog):
             self.label.setText(dialog.name.text())
             self.reload_all()
             self.files.setCurrentIndex(max(0, self.files.findData(str(dialog.target))))
-            self.tabs.setCurrentIndex(1)
-            self.message.setText("已入库，请检查外部引用  ·  " + str(dialog.target))
+            self.show_tab(1)
+            self.message.setText("已入库  ·  " + str(dialog.target))
 
     def queue(self, action):
         name = (
@@ -857,7 +1002,7 @@ class StateManager(W.QDialog):
         try:
             self.manager.run(only, comment=self.batch.text(), runner=lambda *args: run_process(self, *args))
             self.batch.clear()
-            self.message.setText("队列执行完成，已跳过内容一致的版本。")
+            self.message.setText("执行完成")
         finally:
             self.refresh()
 

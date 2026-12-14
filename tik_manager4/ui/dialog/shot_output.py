@@ -103,7 +103,7 @@ class Output(W.QDialog):
             form.addRow("像素采样", self.samples)
         self.passes = {}
         if blender and not play:
-            self.light_group = W.QGroupBox("多层 EXR  ·  保留工程通道，按需追加灯光通道")
+            self.light_group = W.QGroupBox("追加灯光通道")
             checks = W.QGridLayout(self.light_group)
             for i, (key, title) in enumerate(jobs.LIGHT_PASSES.items()):
                 check = W.QCheckBox(title)
@@ -163,7 +163,7 @@ class Output(W.QDialog):
         self.comment = W.QLineEdit(row.get("comment", ""))
         self.comment.setPlaceholderText("可选，写入版本清单")
         form.addRow("备注", self.comment)
-        self.another = W.QCheckBox("下次执行另出一版，即使设置和源文件相同")
+        self.another = W.QCheckBox("强制另出一版")
         if index is not None:
             form.addRow(self.another)
         self.info = W.QLabel()
@@ -246,9 +246,7 @@ class Output(W.QDialog):
             row = dict(action=self.action, media=spec)
             parent = jobs.base_path(self.manager, self.work, row)
             folder = jobs.next_folder(parent)
-            text = (
-                f"{len(numbers)} 帧  ·  新版本路径  ·  {folder.relative_to(self.manager.root).as_posix()}"
-            )
+            text = f"{len(numbers)} 帧  ·  {folder.relative_to(self.manager.root).as_posix()}"
             if isinstance(self.layer.currentData(), list):
                 text = f"{len(steps)} 层 × {len(numbers)} 帧  ·  分别加入队列\n" + "   /   ".join(
                     f"{item['name']} → {item['layer']}" for item in steps
@@ -256,7 +254,7 @@ class Output(W.QDialog):
             if self.index is not None and not self.another.isChecked():
                 old = self.manager.rows[self.index]
                 if spec == old["media"] and self.manager.status(old) == "已完成":
-                    text = f"未更改时复用  ·  {old['output']}"
+                    text = f"复用  ·  {old['output']}"
             self.info.setText(text)
             self.save.setEnabled(True)
         except (OSError, ValueError) as error:

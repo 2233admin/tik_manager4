@@ -33,6 +33,8 @@ jobs:
         run: python tests/shot_workflow_smoke.py
       - name: Review and frame comparison
         run: python tests/shot_review_smoke.py
+      - name: Native project browser and host plugins
+        run: python tests/shot_workspace_smoke.py
 
   build:
     if: github.event.repository.fork == false

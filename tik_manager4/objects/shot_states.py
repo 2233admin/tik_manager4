@@ -89,6 +89,8 @@ class ShotStates:
 
     def shot(self, sequence, shot, start, end, fps, categories=None, settings=None):
         self.check()
+        if self.project.settings.get("management_driven", False):
+            raise PermissionError("请在项目关联的管理平台中创建镜头")
         token(sequence)
         if not re.fullmatch(r"SH[0-9]{3,6}", shot) or start > end or not 0 < fps <= 240:
             raise ValueError("检查镜头号 SH046、帧段和帧率")

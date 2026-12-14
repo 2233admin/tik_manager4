@@ -222,7 +222,8 @@ with TemporaryDirectory() as temp:
         stale_reference.save()
     assert not Reference(m, two, 10).path
     compare = ShotMedia(m, one)
-    assert compare.views[0].original() and compare.views[0].current() == original
+    assert compare.views[0].original()
+    assert compare.views[0].current().samefile(original)
     assert compare.direction.currentIndex() == 1
     compare.views[0].frame = 84
     assert compare.views[0].position() == 2121

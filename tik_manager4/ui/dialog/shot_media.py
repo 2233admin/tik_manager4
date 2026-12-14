@@ -149,9 +149,7 @@ class Alignment(W.QDialog):
             self.partner.addItem(label, label)
         self.partner.setCurrentIndex(max(0, self.partner.findData(reference.data.get("partner", ""))))
         form.addRow("默认对照", self.partner)
-        self.note = W.QLabel(
-            "原片第一帧记为 1。请使用与镜头同帧率的恒定帧率视频。仅将路径、帧差和对照选择写入项目。"
-        )
+        self.note = W.QLabel("原片从第 1 帧计。请选与镜头同帧率的恒帧率视频。")
         self.note.setWordWrap(True)
         self.note.setTextFormat(QtCore.Qt.PlainText)
         form.addRow(self.note)
@@ -192,6 +190,14 @@ class Alignment(W.QDialog):
         self.accept()
 
 
+class FrameImage(W.QLabel):
+    inspect = QtCore.Signal()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.inspect.emit()
+
+
 class MediaView(W.QWidget):
     updated = QtCore.Signal()
 
@@ -208,7 +214,9 @@ class MediaView(W.QWidget):
         self.scratch = self.output = self.cache_key = None
         self.rate = fps
         self.reference = parent.reference
-        self.image = W.QLabel("无媒体")
+        self.image = FrameImage("无媒体")
+        self.image.setToolTip("双击放大")
+        self.image.inspect.connect(self.inspect_image)
         self.image.setAlignment(QtCore.Qt.AlignCenter)
         self.image.setMinimumSize(230, 160)
         self.image.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Ignored)
@@ -227,17 +235,18 @@ class MediaView(W.QWidget):
         title.addWidget(self.choice, 3)
         title.addWidget(self.channel, 1)
         title.addWidget(self.transform)
+        more = TikButton(text="画面")
+        more.setAutoDefault(False)
+        menu = W.QMenu(more)
+        menu.addAction("放大检查").triggered.connect(self.inspect_image)
+        menu.addAction("复制路径").triggered.connect(self.copy)
+        more.setMenu(menu)
+        title.addWidget(more)
         self.channel.hide()
         self.transform.hide()
         box.addLayout(title)
         for widget in (self.image, self.info):
             box.addWidget(widget, 1 if widget is self.image else 0)
-        bar = W.QHBoxLayout()
-        for label, function in (("放大检查", self.inspect_image), ("复制路径", self.copy)):
-            button = TikButton(text=label)
-            button.clicked.connect(function)
-            bar.addWidget(button)
-        box.addLayout(bar)
         self.proc = None
         self.frame = first
         self.pixmap = None
@@ -481,7 +490,6 @@ class MediaView(W.QWidget):
         return True
 
     def show_image(self, pix, info):
-        # Keep the last decoded frames in RAM, never in the project tree.
         if self.cache_key and self.cache_key not in self.cache:
             self.cache[self.cache_key] = (pix, info)
             self.cache_bytes += pix.width() * pix.height() * 4
@@ -531,9 +539,9 @@ class ShotMedia(W.QDialog):
         self.library_button = TikButton(text="素材库…")
         self.library_button.setAutoDefault(False)
         self.library_button.clicked.connect(self.library)
-        self.total = W.QLabel(f"{len(self.local)} 组媒体    ·    {fps:g} fps")
+        self.total = W.QLabel()
         self.expression = W.QLineEdit(f"{first}-{last}" if first != last else str(first))
-        self.expression.setToolTip("例如 59-99x4,84。仅定位已有媒体，不启动渲染。")
+        self.expression.setToolTip("连续 59-99，隔帧 59-99x2，单帧 84")
         header = W.QHBoxLayout()
         for w in (
             self.total,
@@ -567,7 +575,7 @@ class ShotMedia(W.QDialog):
         self.loop.timeout.connect(self.advance)
         self.play_loop = TikButton(text="循环")
         self.play_loop.setCheckable(True)
-        self.play_loop.setToolTip("按帧加载，解码慢时等待画面，缓存后按镜头帧率播放")
+        self.play_loop.setToolTip("空格播放或暂停，方向键逐帧")
         self.play_loop.toggled.connect(self.play_pause)
         for view in self.views:
             view.choice.currentIndexChanged.connect(lambda *_: self.play_loop.setChecked(False))
@@ -613,7 +621,7 @@ class ShotMedia(W.QDialog):
             view.items = [*view.items, entry]
             view.choice.addItem(f"{entry[0]} / {entry[1]}")
             view.choice.blockSignals(False)
-        self.total.setText(f"{len(self.local) + len(self.extras)} 组媒体    ·    {self.views[0].fps:g} fps")
+        self.total.setText(f"{len(self.views[0].items)} 组媒体    ·    {self.views[0].fps:g} fps")
 
     def select_output(self, path):
         """Show a specific queued version opposite the reference, using its own frame range."""
@@ -634,6 +642,7 @@ class ShotMedia(W.QDialog):
         items = [*self.local, *self.extras]
         if self.reference.path:
             items.insert(0, ("原片", self.reference.path.name, self.reference.path))
+        self.total.setText(f"{len(items)} 组媒体    ·    {self.views[0].fps:g} fps")
         movies = [
             i
             for i, entry in enumerate(items)
@@ -714,7 +723,7 @@ class ShotMedia(W.QDialog):
         except ValueError as error:
             self.info.setText(str(error))
             return
-        self.info.setText("空格循环，方向键逐帧。拍屏用工程帧号，原片按帧差对齐。")
+        self.info.setText("空格  播放 / 暂停     ← →  逐帧")
         self.slider.setRange(0, len(self.span) - 1)
         self.slider.setValue(0)
         self.seek()

@@ -132,7 +132,11 @@ class MainUI(QtWidgets.QMainWindow):
         self.task_tree_layout.setContentsMargins(2, 2, 2, 2)
 
         category_widget = QtWidgets.QWidget(self.splitter)
-        self.category_layout = QtWidgets.QVBoxLayout(category_widget)
+        self.browser_layout = QtWidgets.QVBoxLayout(category_widget)
+        self.browser_layout.setContentsMargins(0, 0, 0, 0)
+        self.native_browser = QtWidgets.QWidget()
+        self.browser_layout.addWidget(self.native_browser)
+        self.category_layout = QtWidgets.QVBoxLayout(self.native_browser)
         self.category_layout.setContentsMargins(2, 2, 2, 2)
 
         version_widget = QtWidgets.QWidget(self.splitter)
@@ -174,6 +178,10 @@ class MainUI(QtWidgets.QMainWindow):
         self.build_buttons()
 
         self._purgatory_mode = False
+
+        from tik_manager4.ui.shot_workspace import Workspace
+        self.workspace = Workspace(self)
+        self.main_layout.insertWidget(0, self.workspace)
 
         self.resume_last_state()
 
@@ -307,12 +315,13 @@ class MainUI(QtWidgets.QMainWindow):
                 self.tik.user.last_category = _category_index
                 _work_item = self.categories_mcv.work_tree_view.get_selected_item()
                 if _work_item:
-                    self.tik.user.last_work = _work_item.tik_obj.id
+                    item = _work_item.tik_obj
+                    self.tik.user.last_work = item.publish_id if self.categories_mcv.mode else item.id
                     _version_nmb = self.versions_mcv.get_selected_version_number()
                     # we can always safely write the version number
                     self.tik.user.last_version = _version_nmb
 
-        self.tik.user.split_sizes = self.splitter.sizes()
+        self.tik.user.split_sizes = self.workspace.browser_sizes()
 
         # get the visibilities of columns for mcvs
         columns_states = {
@@ -443,6 +452,7 @@ class MainUI(QtWidgets.QMainWindow):
 
     def closeEvent(self, event):  # pylint: disable=invalid-name
         """Override the close event to save the window state."""
+        self.workspace.reset()
         self.tik.user.last_subproject = None
         self.tik.user.last_task = None
         self.tik.user.last_category = None
@@ -597,6 +607,8 @@ class MainUI(QtWidgets.QMainWindow):
         self.buttons_visibility.setCheckable(True)
         self.buttons_visibility.setChecked(True)
         window_menu.addAction(self.buttons_visibility)
+        window_menu.addSeparator()
+        window_menu.addAction("插件与依赖…").triggered.connect(self.show_capabilities)
 
         # Purgatory Menu
         purge_local_purgatory = QtWidgets.QAction("&Purge Local Purgatory", self)
@@ -642,8 +654,8 @@ class MainUI(QtWidgets.QMainWindow):
         increment_version.triggered.connect(self.on_new_version)
         ingest_version.triggered.connect(self.on_ingest_version)
         publish_scene.triggered.connect(self.on_publish_scene)
-        load_item.triggered.connect(self.versions_mcv.on_load)
-        import_item.triggered.connect(self.versions_mcv.on_import)
+        load_item.triggered.connect(lambda: self.workspace.version_action(self.versions_mcv.on_load))
+        import_item.triggered.connect(lambda: self.workspace.version_action(self.versions_mcv.on_import))
         check_for_updates.triggered.connect(self.on_check_for_updates)
         online_docs.triggered.connect(
             lambda: webbrowser.open("https://tik-manager4.readthedocs.io/en/latest/")
@@ -662,12 +674,16 @@ class MainUI(QtWidgets.QMainWindow):
         self.user_login_visibility.toggled.connect(self.user_mcv.setVisible)
         self.user_login_visibility.toggled.connect(self.separator_line.setVisible)
         # when buttons visibility is toggled, delete the buttons
-        self.buttons_visibility.toggled.connect(self.work_buttons_frame.setVisible)
+        self.buttons_visibility.toggled.connect(
+            lambda enabled: self.work_buttons_frame.setVisible(enabled and not self.workspace.currentIndex())
+        )
 
         self.menu_bar.setMinimumWidth(self.menu_bar.sizeHint().width())
 
     def toggle_purgatory_mode(self, state):
         """Toggle the visibility of deleted items."""
+        self.workspace.reset()
+        self.workspace.setEnabled(not state)
         self.set_last_state()
 
         if state == True:
@@ -1105,15 +1121,17 @@ class MainUI(QtWidgets.QMainWindow):
         return task.id == task_id
 
     def open_state_manager(self):
-        from tik_manager4.ui.dialog.shot_states import StateManager
-        dialog = StateManager(self.tik.project, self)
+        self.workspace.open_queue()
+
+    def show_capabilities(self):
+        from tik_manager4.ui.dialog.shot_capabilities import Capabilities
+        dialog = Capabilities(self.tik, self)
         dialog.exec_()
-        self.refresh_project()
-        if dialog.jump:
-            self.jump_to_task(*dialog.jump)
+        dialog.deleteLater()
 
     def refresh_project(self):
         """Refresh the project ui."""
+        self.workspace.reset()
         self.set_last_state()
         self.project_mcv.refresh()
         self.refresh_subprojects()
@@ -1144,6 +1162,7 @@ class MainUI(QtWidgets.QMainWindow):
 
     def on_set_project(self, message=""):
         """Show a status message."""
+        self.workspace.reset()
         self.management_lock()
         self.status_bar.showMessage(message, 3000)
         self.refresh_subprojects()

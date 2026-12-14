@@ -24,9 +24,7 @@ class Templates(W.QDialog):
         self.setWindowTitle("项目路径模板")
         self.resize(750, 460)
         layout = W.QVBoxLayout(self)
-        heading = W.QLabel(
-            "作用范围为本项目的新入库和交接。Tik 的工作目录、发布目录和版本号保持原规则。已有文件不会搬移。"
-        )
+        heading = W.QLabel("只影响本项目的新文件，已有文件留在原位。")
         heading.setWordWrap(True)
         layout.addWidget(heading)
         form = W.QFormLayout()
@@ -115,7 +113,7 @@ class Intake(W.QDialog):
         self.path = W.QPlainTextEdit()
         self.path.setReadOnly(True)
         layout.addWidget(self.path)
-        layout.addWidget(W.QLabel("只复制此文件。多层 USD、贴图和相对路径需要另行核对。"))
+        layout.addWidget(W.QLabel("仅复制所选文件，外部引用和贴图需单独检查。"))
         self.ok = button("复制为新版本", self.commit)
         layout.addWidget(self.ok)
         self.name.textChanged.connect(self.preview)
@@ -200,11 +198,7 @@ class Plan(W.QDialog):
         layout.addWidget(self.info)
         self.table.itemSelectionChanged.connect(self.details)
         self.table.selectRow(0)
-        label = W.QLabel(
-            " / ".join(errors)
-            if errors
-            else f"已检查 {len(self.paths)} 个启用步骤。执行时会按顺序重新解析最新版本。"
-        )
+        label = W.QLabel(" / ".join(errors) if errors else f"预检通过   ·   {len(self.paths)} 步")
         label.setTextFormat(QtCore.Qt.PlainText)
         label.setWordWrap(True)
         layout.addWidget(label)

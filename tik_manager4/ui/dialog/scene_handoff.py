@@ -36,7 +36,7 @@ class ShotSettings(W.QDialog):
         self.setWindowTitle(f"{task.name} · 镜头参数")
         self.setMinimumWidth(450)
         self.form = W.QFormLayout(self)
-        self.form.addRow(W.QLabel("参数用于检查和交接。保存只修改 Tik 镜头记录。"))
+        self.form.addRow(W.QLabel("保存到镜头记录，工程文件不变。"))
         self.fields = {}
         values = shot_spec(task)
         values["width"], values["height"] = values["resolution"] or [None, None]
@@ -101,7 +101,7 @@ class SceneBuilder(W.QDialog):
         form.addRow("软件", self.host)
         form.addRow("工作名", self.label)
         layout.addLayout(form)
-        layout.addWidget(W.QLabel("勾选要带入的接收文件。留空可只设置镜头参数。"))
+        layout.addWidget(W.QLabel("接收文件（可选）"))
         self.items = W.QListWidget()
         self.items.setMinimumHeight(95)
         layout.addWidget(self.items, 1)
@@ -157,14 +157,11 @@ class SceneBuilder(W.QDialog):
             path, spec, sources = build_plan(*self.arguments())
             a, b = spec["start_frame"] - spec["pre_handle"], spec["end_frame"] + spec["post_handle"]
             detail = (
-                "每份输入创建一个受管集合。仅有一台相机时设为活动相机。"
+                "每份输入一个集合，单相机自动启用。"
                 if path.suffix == ".blend"
-                else f"依次连接 USD 子层、渲染设置和 /stage/OUT_{self.task.name}。"
+                else f"USD 子层 → 渲染设置 → /stage/OUT_{self.task.name}"
             )
-            self.summary.setPlainText(
-                f"新建工作    {path}\n含预留帧    {a}–{b}    ·    {len(sources)} 份输入\n{detail}\n"
-                "独立进程保存并重开验证，只登记第一版，不渲染。"
-            )
+            self.summary.setPlainText(f"{path}\nF{a}–{b}（含预留）    ·    {len(sources)} 份输入\n{detail}")
             self.create.setEnabled(True)
         except Exception as exc:
             self.summary.setPlainText(str(exc))
@@ -205,7 +202,7 @@ class ScenePanel(W.QDialog):
         layout.addWidget(self.checks)
         self.details = W.QPlainTextEdit()
         self.details.setReadOnly(True)
-        self.details.setPlaceholderText("检查会在独立进程中读取所选工程，不保存或渲染。请只打开可信工程。")
+        self.details.setPlaceholderText("仅读取已保存版本。请使用可信工程。")
         layout.addWidget(self.details)
         form = W.QFormLayout()
         self.exports, self.first, self.last = W.QComboBox(), W.QLineEdit(), W.QLineEdit()
@@ -262,7 +259,7 @@ class ScenePanel(W.QDialog):
                 manager.save()
             self.queued = True
             self.queue_button.setEnabled(False)
-            self.status.setText(f"已保存 {key}，关闭本窗口后在交接队列执行。")
+            self.status.setText(f"{key} 已加入队列")
         except Exception as exc:
             self.status.setText(str(exc))
 
@@ -308,7 +305,7 @@ class ScenePanel(W.QDialog):
                 suffix = "" if state == "已完成" else "  ·  " + state
                 self.sources.addItem(source.name + suffix, (row, str(source)))
             if not self.sources.count():
-                self.status.setText("检查完成。尚无本工种的接收文件，可从发布文件加入接收队列。")
+                self.status.setText("此工种暂无接收文件")
             else:
                 self.binding_list()
         except Exception as exc:
@@ -357,7 +354,7 @@ class ScenePanel(W.QDialog):
             self.status.setText("文件或版本有变化，请先在队列更新接收步骤。")
             return
         if not data or not binding:
-            self.status.setText("检查完成。选择写入位置后可预览变更。")
+            self.status.setText("选择写入位置查看变更")
             return
         old = binding.get("old")
         if (old and Path(old).resolve() == Path(data[1]).resolve()) or (
@@ -366,7 +363,7 @@ class ScenePanel(W.QDialog):
                 Path(ref["path"]).resolve() == Path(data[1]).resolve() for ref in self.scene.report["refs"]
             )
         ):
-            self.status.setText("该版本已在场景内，不重复导入。")
+            self.status.setText("场景已引用此版本")
             return
         self.status.setText(f"{old or '新增'}  →  {data[1]}\n将另存 {self.scene.next_path().name}")
         self.apply_button.setEnabled(True)
@@ -378,7 +375,7 @@ class ScenePanel(W.QDialog):
             row = self.sources.currentData()[0]
             self.new_file, result = self.scene.apply(row, self.bindings.currentData())
             self.show_report(result)
-            self.status.setText("已重开验证并登记 " + str(self.new_file))
+            self.status.setText("已验证并登记 " + str(self.new_file))
             for widget in (
                 self.sources,
                 self.bindings,

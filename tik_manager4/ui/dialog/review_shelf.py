@@ -194,15 +194,13 @@ class ReviewShelf(W.QDialog):
     def describe(self, *_):
         i = self.grid.currentRow()
         if i < 0:
-            self.info.setText("无匹配项。可拖入图片、视频或选定的序列帧。")
+            self.info.setText("无匹配项")
             return
         note = self.notes.get(self.keys[i], {})
         self.star.setText("取消收藏" if note.get("favorite") else "收藏")
         tags = "  ".join("#" + tag for tag in note.get("tags", []))
         self.info.setText(
-            str(representative(self.entries[i][2]))
-            + "\n"
-            + (tags or "双击送到 B 栏。收藏或添加标签后，参考路径会保存到本镜头，原件保留在原目录。")
+            str(representative(self.entries[i][2])) + "\n" + (tags or "双击设为 B，收藏后保留参考路径。")
         )
 
     def change(self, **values):
@@ -305,7 +303,7 @@ class ReviewShelf(W.QDialog):
     def add_paths(self, paths):
         entries = references(p for p in paths if p not in self.extra_paths)
         if not entries:
-            self.info.setText("没有新媒体。请选择图片或视频，工作工程请从「工作文件与入库」导入。")
+            self.info.setText("没有可添加的图片或视频")
             return
         first = len(self.entries)
         for entry in entries:
