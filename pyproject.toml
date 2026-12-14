@@ -1,26 +1,59 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "tik_manager4"
-version = "4.5.0"
-license = {file = "LICENSE"}
-authors =[{name="Arda Kutlu", email="ardakutlu@gmail.com"},]
-description="Multi Platform and Multi DCC Python based Pipeline Toolkit."
+dynamic = ["version"]
+license-files = ["LICENSE"]
+authors = [{name = "Arda Kutlu", email = "ardakutlu@gmail.com"}]
+description = "Multi-platform pipeline and project management for VFX and animation."
 readme = "README.md"
-requires-python = "> 3.10"
+requires-python = ">=3.10"
 classifiers = [
-"Development Status :: 3 - Production/Stable",
-"Programming Language :: Python :: 3",
-"License :: OSI Approved :: BSD License",
-"Operating System :: OS Independent",]
+    "Development Status :: 3 - Production/Stable",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
 dependencies = [
-    "pyqt5",
+    "PySide6-Essentials>=6.8,<7",
+    "requests>=2.31,<3",
 ]
 
-[tool.setuptools]
-packages = ["tik_manager4"]
+[project.optional-dependencies]
+usd = ["usd-core>=25.5"]
 
 [project.urls]
-"Github" = "https://github.com/masqu3rad3/tik_manager4"
-"Homepage" = "https://tik-manager.com"
+Repository = "https://github.com/2233admin/tik_manager4"
+Upstream = "https://github.com/masqu3rad3/tik_manager4"
+Homepage = "https://tik-manager.com"
 
 [project.scripts]
-tik_manager4 = "tik_manager4.objects:main"
+tik_manager4 = "tik_manager4.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "tik_manager4._version.__version__"}
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["tik_manager4", "tik_manager4.*"]
+# The Git checkout for DCCs includes a Windows-specific Qt build.
+# The cross-platform standalone wheel installs Qt for the current interpreter.
+exclude = [
+    "tik_manager4.external.site-packages*",
+    "tik_manager4.external.ffmpeg*",
+    "tik_manager4.build*",
+    "tik_manager4.dist*",
+]
+
+[tool.setuptools.package-data]
+"*" = [
+    "LICENSE", "README", "CHANGES", "commit_id", "software_credits",
+    "*.txt", "*.md", "*.pem", "*.pyi", "py.typed",
+    "*.json", "*.qss", "*.qrc", "*.ui", "*.css", "*.ttf",
+    "*.png", "*.jpg", "*.svg", "*.ico", "*.bmp",
+    "*.hda", "*.mel", "*.ms", "*.mod", "*.desktop", "*.bat",
+    "*.html", "*.xml", "*.js", "*.jsx", "*.reg", ".debug",
+]

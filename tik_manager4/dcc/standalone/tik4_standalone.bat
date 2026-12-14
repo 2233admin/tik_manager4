@@ -1,14 +1,12 @@
 @echo off
-
-SET "SCRIPT_DIR=%~dp0"
-set "TARGET_DIR=%SCRIPT_DIR%..\..\..\"
-
-echo %TARGET_DIR%
-echo %SCRIPT_DIR%
-
-set PYTHONPATH=%PYTHONPATH%;%TARGET_DIR%
-
-Rem run the standalone script from the script directory
-python %SCRIPT_DIR%\tik4_standalone.py
-
-pause
+setlocal
+pushd "%~dp0..\..\.." || exit /b 1
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -m tik_manager4 %*
+) else (
+    python -m tik_manager4 %*
+)
+set "status=%errorlevel%"
+popd
+if not "%status%"=="0" pause
+exit /b %status%

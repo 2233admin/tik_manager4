@@ -24,6 +24,11 @@ docs/build/
 tik_manager4/build/
 tik_manager4/dist/
 develop-eggs/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # VSCode
 .vscode/

@@ -1,5 +1,13 @@
 # Release Notes
 
+## Unreleased changes in this fork
+
+- Manage imports, publishes, renders and playblasts per work version in the original project browser.
+- Assemble versioned USD layers and pass files between Blender and Houdini.
+- Assign department work, browse shared assets and review cuts with frame notes and OTIO exchange.
+- Install the standalone app from source or the tested workflow wheel. Both launch the same native window.
+- Run tests with disposable profiles to preserve existing user settings and projects.
+
 ### v4.5.31
 - [HOTFIX] Fixing the UI bug for disappeared category content in settings.
 

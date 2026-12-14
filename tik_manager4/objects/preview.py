@@ -293,9 +293,15 @@ class Preview:
             parent_folder = Path(__file__).parent.parent
             ffmpeg_folder = parent_folder / "external" / "ffmpeg"
             ffmpeg = ffmpeg_folder / "ffmpeg.exe"
-            if not ffmpeg.exists():
+            if ffmpeg.is_file():
+                return str(ffmpeg)
+            # The standalone wheel uses the same PATH lookup as shot previews.
+            from tik_manager4.objects.shot_outputs import ffmpeg_tool
+
+            try:
+                return ffmpeg_tool("ffmpeg")
+            except FileNotFoundError:
                 return False
-            return str(ffmpeg)
         else:
             try:
                 _verify = subprocess.call(

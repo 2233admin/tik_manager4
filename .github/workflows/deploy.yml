@@ -15,7 +15,6 @@ jobs:
       contents: read
     timeout-minutes: 12
     env:
-      PYTHONPATH: .
       PYTHONUTF8: "1"
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -23,26 +22,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install standalone test dependencies
-        run: python -m pip install "PySide6-Essentials>=6.8,<7" "usd-core>=25.5" "opentimelineio>=0.18,<0.19" requests
+      - name: Build the standalone wheel from the source archive
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Install the built wheel and test dependencies
+        run: |
+          $wheel = Get-Item dist/*.whl
+          python -I -m pip install "$($wheel.FullName)[usd]" "opentimelineio>=0.18,<0.19"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -m pip check
+      - name: Start the installed app outside the checkout
+        run: python -I -X utf8 tests/installed_package_smoke.py
       - name: Project templates
-        run: python tests/project_usd_smoke.py
+        run: python -I -X utf8 tests/project_usd_smoke.py
       - name: State Manager
-        run: python tests/state_manager_smoke.py
+        run: python -I -X utf8 tests/state_manager_smoke.py
       - name: Work versions and USD
-        run: python tests/shot_workflow_smoke.py
+        run: python -I -X utf8 tests/shot_workflow_smoke.py
       - name: Review and frame comparison
-        run: python tests/shot_review_smoke.py
+        run: python -I -X utf8 tests/shot_review_smoke.py
       - name: Native project browser and host plugins
-        run: python tests/shot_workspace_smoke.py
+        run: python -I -X utf8 tests/shot_workspace_smoke.py
       - name: USD shot assembly and version changes
-        run: python tests/shot_assembly_smoke.py
+        run: python -I -X utf8 tests/shot_assembly_smoke.py
       - name: Per-version scene states
-        run: python tests/scene_states_smoke.py
+        run: python -I -X utf8 tests/scene_states_smoke.py
       - name: Library and task assignment
-        run: python tests/studio_smoke.py
+        run: python -I -X utf8 tests/studio_smoke.py
       - name: OTIO interchange and review playlists
-        run: python tests/editorial_smoke.py
+        run: python -I -X utf8 tests/editorial_smoke.py
+
+      - name: Upload the tested standalone wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: tik-manager4-wheel
+          path: dist/*.whl
+          if-no-files-found: error
 
   build:
     if: github.event.repository.fork == false

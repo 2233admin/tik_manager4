@@ -24,23 +24,26 @@ Use trusted projects and installed hosts. Loading a Houdini file can cook nodes.
 
 ## Runtime
 
-- Run from a source checkout with the repository root on `PYTHONPATH`. The pilot uses Python 3.13 with PySide6, Blender 5.3 and Houdini 22.0.466. The executable lookup honors `TIK_BLENDER_EXE` and `TIK_HYTHON_EXE` as absolute paths before Windows install discovery or PATH.
+- Install the [standalone app](README.md) in a virtual environment. Run `python -m tik_manager4 --version` to check which version is active. The pilot uses Python 3.13 with PySide6, Blender 5.3 and Houdini 22.0.466. The executable lookup honors `TIK_BLENDER_EXE` and `TIK_HYTHON_EXE` as absolute paths before Windows install discovery or PATH.
 - Standalone OpenUSD bindings (`usd-core` providing `pxr`) enable inspection and root metadata copying for LIVE and PROMOTED. Without bindings, aliases retain a relative sublayer link only. Use numbered products if the downstream DCC needs explicit timing. The worker uses each DCC's own OpenUSD libraries.
 - FFmpeg and FFprobe handle movie decoding and encoding. OpenImageIO or Houdini's hoiiotool enables EXR layer previews. The preview is for aligning existing frames. Use the production viewer for color-critical checks.
 - The worker script must be available as `tik_manager4/dcc/scene_worker.py` to external Python interpreters. The two standalone PyInstaller specs include it as data. Frozen binaries are not part of the source delivery.
 
 ## Host plugins
 
-Use the [Blender startup](tik_manager4/dcc/blender/setup/how-to-install.txt) or [Houdini shelf](tik_manager4/dcc/houdini/setup/how-to-install.txt) from this checkout. Windows Blender uses the bundled Qt bindings. Houdini uses the Qt bindings supplied with the host. Use the native DCC installer or the host instructions, then inspect **UI Elements → 插件与依赖**. The standalone registry and each DCC registry differ.
+Use the [Blender startup](tik_manager4/dcc/blender/setup/how-to-install.txt) or [Houdini shelf](tik_manager4/dcc/houdini/setup/how-to-install.txt) from the Git checkout. Set `tik_path` to the directory containing the `tik_manager4` package. Windows Blender uses the bundled Qt bindings. Houdini uses the Qt bindings supplied with the host. Keep the standalone environment's Qt libraries out of the DCC search path. The Python wheel omits the Windows Qt bundle and FFmpeg executable.
+
+Use the native DCC installer or the host instructions, then inspect **UI Elements → 插件与依赖**. The standalone registry and each DCC registry differ.
 
 Studio plugins remain under `Commons/plugins/<host>/<type>/` with one Python file per plugin. The host is lowercase and the type is `extract`, `ingest`, `validation` or `extension`. Use a trusted Commons. To isolate Tik settings, logs and the default project, set `TIK_PROFILE_ROOT` to an existing absolute directory before launching the process. Leave it unset for the native location.
 
 ## Reproducible checks
 
-Run each script in a fresh process. The standalone tests allocate disposable profiles and projects.
+Run each script in a fresh process. From a clean virtual environment with the standalone package installed, run `python -m pip install "opentimelineio>=0.18,<0.19"` for the editorial test. Install the `usd` extra for the assembly test. The standalone tests allocate disposable profiles and projects. Use `python -I -X utf8` in place of `python` to check the installed package without importing from the checkout.
 
 | Script | Verification |
 | --- | --- |
+| `python -I -X utf8 tests/installed_package_smoke.py` | Installed entry point, version, first-run Commons, native Qt window, bundled data and FFmpeg lookup |
 | `python tests/project_usd_smoke.py` | Standard preset vs opt-in USD, unchanged Commons |
 | `python tests/state_manager_smoke.py` | Native versions, snapshots, pins, Promote, repeat runs and missing sources |
 | `python tests/shot_workflow_smoke.py` | Templates, scoped execution, collisions, notes, media grouping, optional USD inspection and aliases |
@@ -54,7 +57,9 @@ Run each script in a fresh process. The standalone tests allocate disposable pro
 | `python tests/shot_review_smoke.py` | Disposable images, both wipe directions, dissolve, difference, notes, tags, favorites, thumbnails and frame maps |
 | `python tests/shot_output_smoke.py` | A temporary cube and sound strip in Blender, actual viewport capture, audio sample checks, Cycles and multilayer EXR. Requires a graphical session, FFmpeg and FFprobe |
 
-The Windows fork workflow runs nine standalone checks. The editorial test uses `opentimelineio>=0.18,<0.19` as an independent reader and writer. The app reads and writes OTIO JSON without requiring that package in the host. FFprobe detects duration, size and embedded audio on untracked movies. The publisher's signed release job stays on the source repository.
+On pushes to main, the fork's Windows job builds a wheel from the source archive and runs the launch test and nine workflow checks against the installed wheel. A successful run makes the wheel available as `tik-manager4-wheel`. The publisher's signing job stays on the upstream repository.
+
+The editorial test uses OpenTimelineIO as an independent reader and writer. The app reads and writes OTIO JSON without requiring the SDK in the host. FFprobe detects duration, size and embedded audio on untracked movies.
 
 Run `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/host_states_smoke.py` and `hython tests/host_states_smoke.py` in separate clean processes. The scripts print their scratch directories. The Blender check uses bundled Qt or `TIK_TEST_QT`. On Blender 5.3 the check also creates and re-reads a Sequencer timeline with a leading gap and a nonzero starting time. No render is submitted.
 

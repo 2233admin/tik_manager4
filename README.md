@@ -1,11 +1,39 @@
 
 [![Discord](https://discord.com/api/guilds/1304219367478788126/widget.png?style=shield)](https://discord.gg/knc7Mg7KBT)
-[![Documentation Status](https://readthedocs.org/projects/tik-manager4/badge/?version=latest)](https://tik-manager4.readthedocs.io/en/latest/?badge=latest) [![Build status](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-linux.yml/badge.svg)](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-linux.yml) [![Build status](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-macos.yml/badge.svg)](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-macos.yml) [![Build status](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-windows.yml/badge.svg)](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-windows.yml) [![Build status](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-maya.yml/badge.svg)](https://github.com/masqu3rad3/tik_manager4/actions/workflows/ci-test-maya.yml)
+[![Documentation Status](https://readthedocs.org/projects/tik-manager4/badge/?version=latest)](https://tik-manager4.readthedocs.io/en/latest/?badge=latest) [![Build status](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-linux.yml/badge.svg)](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-linux.yml) [![Build status](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-macos.yml/badge.svg)](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-macos.yml) [![Build status](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-windows.yml/badge.svg)](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-windows.yml) [![Build status](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-maya.yml/badge.svg)](https://github.com/2233admin/tik_manager4/actions/workflows/ci-test-maya.yml)
 
 ------------------------------------------------------------------------------------
 [**Tik Manager**](https://tik-manager.com/) is a Python-based Pipeline and Project Management platform designed for VFX and Animation Projects.
 
-This fork keeps Tik's project browser, DCC integrations and Commons plugins. Use **Ctrl+Shift+M** to manage imports, publishes, renders and playblasts for a work version. The same browser provides project and shared libraries, department assignments, USD assemblies and review playlists with OTIO exchange. See the [workflow guide](STATE_MANAGER.md), [host setup and tests](USD_HANDOFF.md) and [feature coverage](PRISM_ALIGNMENT.md).
+This fork keeps Tik’s native project browser, DCC integrations and Commons plugins. The [workflow guide](STATE_MANAGER.md) covers scene states, assets, assignments, USD assembly and OTIO review cuts.
+
+### 从 GitHub 安装独立版
+
+下载 [main 分支源码](https://github.com/2233admin/tik_manager4/archive/refs/heads/main.zip) 并解压，或克隆本仓库。用 Python 3.12 或 3.13 在含有 `pyproject.toml` 的目录中执行以下命令。
+
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".[usd]"
+.\.venv\Scripts\tik_manager4.exe
+```
+
+**Linux 和 macOS**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install ".[usd]"
+.venv/bin/tik_manager4
+```
+
+首次打开时，单机试用可新建一个空目录作为 Commons。加入团队项目时选择团队已有的 Commons。更新本分支后在同一环境重跑安装命令。无需独立版 USD 检查时，可将 `".[usd]"` 换为 `.`。
+
+在 [Actions](https://github.com/2233admin/tik_manager4/actions/workflows/deploy.yml) 中，成功的主分支构建提供 `tik-manager4-wheel`。解压后可直接用同一虚拟环境的 Python 安装里面的 `.whl`。视频审片和编码需要在 PATH 里找到 FFmpeg 和 FFprobe。
+
+**Blender 和 Houdini** 使用源码目录中的启动脚本和工具架。按 [宿主安装说明](USD_HANDOFF.md#host-plugins) 配置，在菜单 **UI Elements → 插件与依赖** 中核对。按 **Ctrl+Shift+M** 打开已登记工作版的场景状态，或在独立版查看交接队列。
+
+[镜头工作流](STATE_MANAGER.md) · [功能范围](PRISM_ALIGNMENT.md) · [安装验证](USD_HANDOFF.md#reproducible-checks) · [上游项目](https://github.com/masqu3rad3/tik_manager4)
 
 The primary objective of Tik Manager 4 is to maintain simplicity for small projects while offering the flexibility needed to handle more complex and larger-scale endeavors.
 
@@ -24,7 +52,7 @@ Commercial license - for studios that cannot use GPL due to internal policy or t
 
 👉 Learn more / obtain a commercial license: https://tikworks.gumroad.com/l/tik-manager
 
-Note: Downloads and builds remain on GitHub Releases. The commercial option provides alternative legal terms, not different binaries.
+Upstream Windows installers are available on the original project's GitHub Releases page. For this fork, use the instructions above.
 
 ------------------------------------------------------------------------------------
 Main Features
@@ -35,7 +63,7 @@ Main Features
 - User-friendly: No technical skills required. Learn in minutes, master in a couple of hours 
 - Fully extendable and customizable to meet individual and studio requirements.
 
-Installation:
+Upstream installer instructions for the original distribution
 https://tik-manager4.readthedocs.io/en/latest/installation.html
 
 Documentation:
@@ -85,7 +113,7 @@ Repository license: GPL-3.0
 
 Commercial option: For studios needing non-GPL terms (keep modifications private and allow proprietary integration), see: https://tikworks.gumroad.com/l/tik-manager
 
-### Signed Releases for Windows
+### Upstream signed releases for Windows
 
 Windows binaries are using free code signing provided by
 [SignPath.io](https://signpath.io),
