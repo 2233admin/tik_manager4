@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from tik_manager4.objects.shot_states import CATEGORIES, ShotStates
+from tik_manager4.ui.widgets.common import TikButton
 from tik_manager4.ui.Qt import QtCore, QtGui, QtWidgets as W
 
 
@@ -11,21 +12,7 @@ class StateManager(W.QDialog):
         self.manager = ShotStates(project)
         self.setWindowTitle("State Manager  ·  " + self.manager.root.name)
         self.resize(1180, 500)
-        self.setStyleSheet("""
-            QDialog {background:#191e25;}
-            QLabel {background:transparent; color:#cbd6e3; font: 10pt 'Microsoft YaHei UI';}
-            QLineEdit, QComboBox, QTableWidget {background:#11161d; color:#ebf2f8;
-                border:1px solid #364454; border-radius:4px; padding:5px;}
-            QPushButton {background:#304354; color:#eef6ff; padding:7px 11px;
-                border-radius:4px; font: 10pt 'Microsoft YaHei UI';}
-            QPushButton:hover {background:#436785;}
-            QPushButton#execute {background:#127365; font-weight:bold;}
-            QTableWidget {gridline-color:#283544; selection-background-color:#284662;}
-            QHeaderView::section {background:#24303c; color:#d0deee; padding:6px; border:none;}
-        """)
         layout = W.QVBoxLayout(self)
-        layout.setContentsMargins(22, 20, 22, 18)
-        layout.setSpacing(14)
         layout.addWidget(W.QLabel("01   镜头目录    /    Sequences → 序列 → 镜头 → 工种 → 软件"))
         self.sequence, self.shot = W.QLineEdit("SQ01"), W.QLineEdit("SH001")
         self.start, self.end, self.fps = W.QLineEdit("1"), W.QLineEdit("100"), W.QLineEdit("25")
@@ -82,9 +69,7 @@ class StateManager(W.QDialog):
         layout.addLayout(box)
         for item in items:
             if isinstance(item, tuple):
-                button = W.QPushButton(item[0])
-                if item[0] == "执行交接队列":
-                    button.setObjectName("execute")
+                button = TikButton(text=item[0])
                 button.setAutoDefault(False)
                 button.clicked.connect(lambda checked=False, fn=item[1]: self.safe(fn))
                 item = button
