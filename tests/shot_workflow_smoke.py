@@ -27,7 +27,7 @@ with TemporaryDirectory() as temp:
     )
     from tik_manager4.ui.dialog.shot_states import StateManager, Products
     from tik_manager4.ui.dialog.shot_options import Templates, Plan, Intake
-    from tik_manager4.ui.dialog.shot_media import collect, ShotMedia
+    from tik_manager4.ui.dialog.shot_media import Alignment, Reference, collect, ShotMedia
     from tik_manager4.ui.dialog.scene_handoff import ShotSettings
     from tik_manager4.ui.dialog.usd_inspector import UsdInspector
 
@@ -208,6 +208,31 @@ with TemporaryDirectory() as temp:
     media.slider.setValue(2)
     assert media.counter.text().startswith("F60")
     media.shutdown()
+    original = root / "movie.mp4"
+    original.touch()
+    stale_reference = Reference(m, one, 59)
+    alignment = Alignment(media.reference, items, media)
+    alignment.path.setText(str(original))
+    alignment.start.setValue(2097)
+    alignment.partner.setCurrentIndex(1)
+    alignment.commit()
+    assert alignment.result(), alignment.note.text()
+    assert media.reference.frame(84) == 2122
+    with test.assertRaises(RuntimeError):
+        stale_reference.save()
+    assert not Reference(m, two, 10).path
+    compare = ShotMedia(m, one)
+    assert compare.views[0].original() and compare.views[0].current() == original
+    assert compare.direction.currentIndex() == 1
+    compare.views[0].frame = 84
+    assert compare.views[0].position() == 2121
+    assert compare.views[1].choice.currentText() == alignment.partner.currentText()
+    compare.direction.setCurrentIndex(0)
+    compare.reference.save()
+    compare.populate()
+    assert not compare.views[0].original()
+    assert original.exists() and not Reference(m, one, 59).path
+    compare.shutdown()
     view.sequence.setText("Third")
     view.shot.setText("SH046")
     view.width_input.clear()

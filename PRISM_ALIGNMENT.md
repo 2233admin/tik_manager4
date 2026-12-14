@@ -18,7 +18,7 @@
 | [Houdini](https://prism-pipeline.com/docs/latest/plugins/Houdini/) | 部分 | 支持 Solaris 顶层 LOP 导出。场景构建串接 USD 子层、尺寸和输出。已有场景可改静态兼容参数或增加独立子层。 | 自动搭建不覆盖任意 SOP、DOP、ROP 依赖。没有执行特效模拟。 |
 | [USD 编辑与浏览](https://prism-pipeline.com/docs/latest/plugins/USD/) | 部分 | 工作文件和发布文件均可只读查看图元、图层、时间、单位、轴向与合成错误。 | 需要 OpenUSD。未集成三维视口、可编辑图层树和变体编辑。 |
 | [Houdini 的 USD 镜头流程](https://prism-pipeline.com/docs/latest/plugins/USD/shot_workflow_houdini/) | 部分 | 以编号 USD 交接。支持新场景子层组合，修正别名根层时间与单位。 | Solaris 导出的是扁平化单文件。没有自动维护整条镜头的分部门主层和资产解析器。 |
-| [Media](https://prism-pipeline.com/docs/latest/general/Project%20Browser/) | 部分 | Review 与 Render 中的图像序列、视频和静帧可双栏同步看帧、定位缺帧和外部播放。 | 视频按镜头首帧、FPS 对齐。未做剪辑时间码、OCIO 色彩管理或在线批注。 |
+| [Media](https://prism-pipeline.com/docs/latest/general/Project%20Browser/) | 部分 | Review 与 Render 中的图像序列、视频和静帧可双栏同步看帧、定位缺帧和外部播放。另可指定原片帧差和默认工作版，上下或左右对照。 | 仅按同帧率和帧号对应。未做剪辑时间码、OCIO 色彩管理或在线批注。 |
 | [ImageRender、Playblast 和帧表达式](https://prism-pipeline.com/docs/latest/general/State%20Manager/) | 未接入出图 | `59-99x5,84` 可用于浏览已有媒体。 | 这版不执行逐帧渲染、拍屏、渲染农场提交或调度。 |
 
 ## 优先级判断

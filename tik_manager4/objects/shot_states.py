@@ -58,13 +58,16 @@ class ShotStates:
         path.relative_to(self.root)
         return path
 
-    def check(self):
+    def check_project(self):
         if Path(self.project.absolute_path).resolve() != self.root:
             raise RuntimeError("已切换项目，请重新打开")
-        if (self.file.read_bytes() if self.file.exists() else None) != self.original:
-            raise RuntimeError("状态已被其他窗口更新，请重新打开")
         if self.project.check_permissions(level=1) == -1:
             raise PermissionError("请登录有写权限的 Tik 用户")
+
+    def check(self):
+        self.check_project()
+        if (self.file.read_bytes() if self.file.exists() else None) != self.original:
+            raise RuntimeError("状态已被其他窗口更新，请重新打开")
 
     def save(self):
         self.check()
