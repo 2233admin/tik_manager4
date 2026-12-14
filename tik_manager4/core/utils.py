@@ -18,6 +18,11 @@ LOG = logging.getLogger(__name__)
 
 def get_home_dir():
     """Get the user home directory."""
+    profile = os.getenv("TIK_PROFILE_ROOT")
+    if profile:
+        if not os.path.isabs(profile) or not os.path.isdir(profile):
+            raise ValueError("TIK_PROFILE_ROOT must be an existing absolute directory")
+        return os.path.normpath(profile)
     # expanduser does not always return the same result (in Maya it returns user/Documents).
     # This returns the true user folder for all platforms and dccs"""
     if CURRENT_PLATFORM == "Windows":

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from tik_manager4.objects import shot_outputs as jobs
-from tik_manager4.objects.shot_states import FORMATS, ShotStates
+from tik_manager4.objects.shot_states import FORMATS, ShotStates, published_elements
 from tik_manager4.objects.shot_profile import shot_spec
 from tik_manager4.ui.dialog.shot_options import Templates, Plan, Intake, button
 from tik_manager4.ui.dialog.scene_handoff import (
@@ -94,29 +94,23 @@ class Products(W.QDialog):
         layout.addWidget(self.table)
         self.paths = []
         self.records = []
-        for category in task.categories.values():
-            for work in category.works.values():
-                for pub in sorted(work.publish.get_versions(), key=lambda v: v.version, reverse=True):
-                    if pub.version <= 0:
-                        continue
-                    for element in pub.elements:
-                        path = Path(pub.get_element_path(element["type"], relative=False))
-                        i = len(self.paths)
-                        self.paths.append(path)
-                        self.records.append((work, pub, element))
-                        self.table.insertRow(i)
-                        values = (
-                            work.name,
-                            f"v{pub.version:03d}" + (" ★" if pub.is_promoted() else ""),
-                            element["type"],
-                            pub.creator,
-                            path.name,
-                            pub.notes,
-                        )
-                        for j, value in enumerate(values):
-                            cell = W.QTableWidgetItem(str(value or ""))
-                            cell.setToolTip(str(path) if j == 4 else cell.text())
-                            self.table.setItem(i, j, cell)
+        for work, pub, element, path in published_elements(task):
+            i = len(self.paths)
+            self.paths.append(path)
+            self.records.append((work, pub, element))
+            self.table.insertRow(i)
+            values = (
+                work.name,
+                f"v{pub.version:03d}" + (" ★" if pub.is_promoted() else ""),
+                element["type"],
+                pub.creator,
+                path.name,
+                pub.notes,
+            )
+            for j, value in enumerate(values):
+                cell = W.QTableWidgetItem(str(value or ""))
+                cell.setToolTip(str(path) if j == 4 else cell.text())
+                self.table.setItem(i, j, cell)
         self.info = W.QLabel()
         self.info.setTextFormat(QtCore.Qt.PlainText)
         self.info.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
@@ -150,6 +144,12 @@ class Products(W.QDialog):
         if self.current():
             work, pub, element = self.records[self.table.currentRow()]
             return self.owner.workspace.locate(work, pub.version, element=element["type"])
+
+    def reject(self):
+        if self.owner.workspace:
+            self.owner.workspace.reset()
+        else:
+            super().reject()
 
     def receive(self):
         path = self.current()
@@ -462,6 +462,7 @@ class StateManager(W.QDialog):
                 ("项目目录", lambda: self.open_folder(self.manager.root)),
                 ("镜头目录", lambda: self.folder("")),
                 ("接收目录", lambda: self.folder("Inputs")),
+                ("组装目录", lambda: self.folder("Assembly")),
                 ("缓存目录", lambda: self.folder("Cache")),
                 ("渲染目录", lambda: self.folder("Render")),
                 ("审片目录", lambda: self.folder("Review")),

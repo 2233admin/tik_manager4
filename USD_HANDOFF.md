@@ -8,6 +8,12 @@ For the **native DCC extractors**, publish Layout in Blender and reference the r
 
 For a **saved scene in State Manager**, select the Blender camera or local geometry collection, or choose the specific top-level Solaris LOP. This path supports a Solaris-only scene. The queue captures a continuous frame range and runs a separate process without opening a new application window. It publishes a numbered `usd` element from a temporary USDC after validation. Blender exports geometry or camera data without look development. The Solaris worker uses a flattened stage and can retain external dependencies such as referenced textures. Neither route bundles a complete asset tree.
 
+## Shot assembly
+
+The assembly page lists numbered USD elements for the selected Tik task. Pick a mode per work, verify dependencies, save a numbered composition and select the current revision. Each department owns a sublayer. Each work references source roots under its own namespace so parent camera transforms survive. Changing the current entry leaves previous revisions and existing scenes pinned. The dependency ZIP includes a top-level USDA and all project-relative files in the selected composition. Embedded absolute references that still resolve outside the staged package block export.
+
+See [USD composition in production](https://renderman.pixar.com/stories/pixars-usd-pipeline), the [OpenUSD shot example](https://openusd.org/release/tut_end_to_end.html) and [OpenEXR](https://openexr.com/en/latest/about.html) for the public reference material. The version manifest and checks are local to this fork.
+
 ## Scene construction and updates
 
 Use the new-scene dialog to create the first version. Set shot metadata before building. Blender applies frame range, handles, FPS, full resolution and optional USD/Alembic collections. Houdini sets the timeline and chains optional USD sublayers through a new `/stage/TIK_SETTINGS` Render Settings LOP to an output. This does not start a render. An existing scene without that node may have no single resolution to report.
@@ -20,8 +26,14 @@ Use trusted projects and installed hosts. Loading a Houdini file can cook nodes.
 
 - Run from a source checkout with the repository root on `PYTHONPATH`. The pilot uses Python 3.13 with PySide6, Blender 5.3 and Houdini 22.0.466. The executable lookup honors `TIK_BLENDER_EXE` and `TIK_HYTHON_EXE` as absolute paths before Windows install discovery or PATH.
 - Standalone OpenUSD bindings (`usd-core` providing `pxr`) enable inspection and root metadata copying for LIVE and PROMOTED. Without bindings, aliases retain a relative sublayer link only. Use numbered products if the downstream DCC needs explicit timing. The worker uses each DCC's own OpenUSD libraries.
-- FFmpeg on PATH handles movie frames, EXR and DPX in the media dialog. The preview is for aligning existing frames. Use the production viewer for color-critical checks.
+- FFmpeg and FFprobe handle movie decoding and encoding. OpenImageIO or Houdini's hoiiotool enables EXR layer previews. The preview is for aligning existing frames. Use the production viewer for color-critical checks.
 - The worker script must be available as `tik_manager4/dcc/scene_worker.py` to external Python interpreters. The two standalone PyInstaller specs include it as data. Frozen binaries are not part of the source delivery.
+
+## Host plugins
+
+Use the [Blender startup](tik_manager4/dcc/blender/setup/how-to-install.txt) or [Houdini shelf](tik_manager4/dcc/houdini/setup/how-to-install.txt) from this checkout. Windows Blender uses the bundled Qt bindings. Houdini uses the Qt bindings supplied with the host. Use the native DCC installer or the host instructions, then inspect **UI Elements → 插件与依赖**. The standalone registry and each DCC registry differ.
+
+Studio plugins remain under `Commons/plugins/<host>/<type>/` with one Python file per plugin. The host is lowercase and the type is `extract`, `ingest`, `validation` or `extension`. Use a trusted Commons. To isolate Tik settings, logs and the default project, set `TIK_PROFILE_ROOT` to an existing absolute directory before launching the process. Leave it unset for the native location.
 
 ## Reproducible checks
 
@@ -32,11 +44,13 @@ Run each script in a fresh process. The standalone tests allocate disposable pro
 | `python tests/project_usd_smoke.py` | Standard preset vs opt-in USD, unchanged Commons |
 | `python tests/state_manager_smoke.py` | Native versions, snapshots, pins, Promote, repeat runs and missing sources |
 | `python tests/shot_workflow_smoke.py` | Templates, scoped execution, collisions, notes, media grouping, optional USD inspection and aliases |
+| `python tests/shot_workspace_smoke.py` | Original project/task selection, real Commons menu extension, project isolation and publish jumps |
+| `python tests/shot_assembly_smoke.py` | USD camera ownership, version activation, missing inputs, digest checks and a relocated ZIP |
 | `python tests/shot_scene_smoke.py` | Real Blender and licensed hython, first versions, replacement, active camera, saved-scene export and input updates |
 | `python tests/shot_review_smoke.py` | Disposable images, both wipe directions, dissolve, difference, notes, tags, favorites, thumbnails and frame maps |
 | `python tests/shot_output_smoke.py` | A temporary cube and sound strip in Blender, actual viewport capture, audio sample checks, Cycles and multilayer EXR. Requires a graphical session, FFmpeg and FFprobe |
 
-The Windows fork workflow runs the standalone project, queue, workflow and review checks. The publisher's signed release job stays on the source repository. Real DCC tests are opt-in on a workstation with the required software.
+The Windows fork workflow runs the six standalone checks. The publisher's signed release job stays on the source repository. Real DCC tests are opt-in on a workstation with the required software.
 
 For a separate native extractor/ingestor check, provide an empty `TIK_SMOKE_DIR` to three fresh processes. Set `TIK_TEST_QT` to compatible Qt bindings if necessary. Run `tests/shot_usd_smoke.py` first with `PHASE=Layout` under background Blender, then with `PHASE=Fx` under hython, then with `PHASE=Check` under background Blender. It measures a moving box at three frames. This test uses no production files.
 

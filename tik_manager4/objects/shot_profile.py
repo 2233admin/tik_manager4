@@ -12,6 +12,7 @@ DEFAULTS = {
     "cache": "Cache",
     "render": "Render",
     "review": "Review",
+    "assembly": "Assembly",
 }
 REQUIRED = {"input": {"department", "work", "version", "ext"}, "label": {"name"}}
 CONTEXT = {"sequence", "shot"}
@@ -79,12 +80,13 @@ def validate(settings, sequence=SAMPLE["sequence"], shot=SAMPLE["shot"], categor
     preview = {key: expand(key, settings[key], **sample) for key in DEFAULTS}
     reserved = {"inputs", "tikdatabase", "layout", "animation", "fx", "lighting", "comp"}
     reserved.update(c.casefold() for c in categories)
-    for key in ("cache", "render", "review"):
+    directories = ("cache", "render", "review", "assembly")
+    for key in directories:
         if preview[key].split("/")[0].casefold() in reserved:
-            raise ValueError("缓存、渲染、审片目录不能和工种或接收目录重合")
-    names = [preview[k].casefold() + "/" for k in ("cache", "render", "review")]
+            raise ValueError("输出目录不能和工种或接收目录重合")
+    names = [preview[k].casefold() + "/" for k in directories]
     if any(p.startswith(q) for i, p in enumerate(names) for j, q in enumerate(names) if i != j):
-        raise ValueError("缓存、渲染和审片需使用独立路径")
+        raise ValueError("缓存、渲染、审片和组装需使用独立路径")
     return preview
 
 

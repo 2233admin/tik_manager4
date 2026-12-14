@@ -141,7 +141,7 @@ def run_worker(request, runner=_run):
 
 
 def received_inputs(manager, task, category):
-    """Only offer inputs already received for this shot and department."""
+    """Offer received files and the numbered assembly selected for this shot."""
     root = manager.folder(task, "Inputs")
     for row in manager.rows:
         if (
@@ -154,9 +154,44 @@ def received_inputs(manager, task, category):
         product = manager.path(row["output"])
         if product.is_file() and root in product.parents:
             yield row, product
+    from tik_manager4.objects.shot_assembly import Assembly
+
+    assembly = Assembly(manager, task)
+    if assembly.entry.is_file():
+        try:
+            version = assembly.current()
+            path = assembly.directory(version) / assembly.filename
+            manifest = assembly.read(version)
+            yield (
+                dict(
+                    action="Assembly",
+                    version=version,
+                    output=path.relative_to(manager.root).as_posix(),
+                    hash=manifest["layers"][assembly.filename],
+                ),
+                path,
+            )
+        except (OSError, RuntimeError, ValueError, KeyError):
+            # An unavailable optional USD reader must not hide ordinary inputs.
+            return
 
 
-def build_plan(manager, task, category, label, suffix, inputs):
+def input_status(manager, task, row, verify=False):
+    if row["action"] != "Assembly":
+        return manager.status(row)
+    from tik_manager4.objects.shot_assembly import Assembly
+
+    assembly = Assembly(manager, task)
+    if assembly.current() != row["version"]:
+        return "当前组装已切换"
+    if verify:
+        data = assembly.verify(row["version"])
+        if data["spec"] != assembly.spec:
+            return "组装与镜头参数不符"
+    return "已完成" if manager.path(row["output"]).is_file() else "组装文件缺失"
+
+
+def build_plan(manager, task, category, label, suffix, inputs, verify=True):
     """Resolve a new, never-existing work plus a fixed set of local handoffs."""
     manager.check()
     if suffix not in (".blend", ".hip", ".hiplc") or category not in task.categories:
@@ -173,8 +208,9 @@ def build_plan(manager, task, category, label, suffix, inputs):
     for path in inputs:
         if path not in choices or path.suffix.lower() not in accepted:
             raise ValueError(f"输入与镜头、工种或格式不匹配 {path}")
-        if manager.status(choices[path]) != "已完成":
-            raise ValueError(f"输入有变化，请先更新接收步骤 {path.name}")
+        state = input_status(manager, task, choices[path], verify=verify)
+        if state != "已完成":
+            raise ValueError(f"{state} · {path.name}")
     return target, spec, {path: choices[path]["hash"] for path in inputs}
 
 
@@ -244,7 +280,7 @@ class SceneHandoff:
             raise ValueError("请先检查场景")
         if not any(r == row for r, _ in self.inputs()):
             raise ValueError("输入不匹配当前镜头或工种")
-        if self.manager.status(row) != "已完成":
+        if input_status(self.manager, self.task, row, verify=True) != "已完成":
             raise ValueError("接收版本有变化，请先更新接收步骤")
         src = self.manager.path(row["output"])
         if digest(src) != row["hash"]:
@@ -276,6 +312,7 @@ class SceneHandoff:
             if (
                 target.exists()
                 or self.work.is_modified()
+                or input_status(self.manager, self.task, row, verify=True) != "已完成"
                 or digest(src) != row["hash"]
                 or digest(self.path) != self.signature
             ):

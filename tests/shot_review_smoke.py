@@ -114,8 +114,16 @@ with TemporaryDirectory(prefix="tik-review-test-") as temp:
     folder = render / "Test" / "v001"
     frames = [42, 44, 40]
     images = [still(folder / f"Shot.{number:06}.png", "red") for number in frames]
+    from tik_manager4.ui.dialog.shot_provenance import Provenance
+
+    source = render / "Scene.blend"
+    source.write_bytes(b"source")
     data = dict(
         settings={"format": "png", "frames": "42,44,40", "fps": 25},
+        source=source.relative_to(m.root).as_posix(),
+        source_hash=digest(source),
+        dependencies={},
+        engine="Cycles",
         frames=frames,
         files={p.name: digest(p) for p in images},
     )
@@ -127,6 +135,13 @@ with TemporaryDirectory(prefix="tik-review-test-") as temp:
     panel.debounce.stop()
     panel.decode()
     assert panel.views[0].current() == images[0]
+    provenance = Provenance(panel, images[0], 42)
+    assert len(provenance.targets) == 2
+    provenance.verify()
+    assert all(i.text(2) == "一致" for i, *_ in provenance.targets)
+    source.write_bytes(b"changed")
+    provenance.verify()
+    assert provenance.targets[0][0].text(2) == "已变化"
     (folder / MANIFEST).write_text("corrupted")
     assert product(images[0]) == {"invalid": True}
     with test.assertRaises(ValueError):

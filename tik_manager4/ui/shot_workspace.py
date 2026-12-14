@@ -4,7 +4,7 @@ from tik_manager4.ui.Qt import QtCore, QtWidgets as W
 
 
 class Workspace(W.QTabBar):
-    BROWSER, WORK, PRODUCTS, MEDIA, QUEUE, CREATE = range(6)
+    BROWSER, WORK, PRODUCTS, ASSEMBLY, MEDIA, QUEUE, CREATE = range(7)
 
     def __init__(self, host):
         super().__init__(host)
@@ -13,7 +13,7 @@ class Workspace(W.QTabBar):
         self._sizes = None
         self.setExpanding(False)
         self.setDrawBase(False)
-        for text in ("项目浏览", "工作文件", "发布文件", "媒体审片", "交接队列", "新建镜头"):
+        for text in ("项目浏览", "工作文件", "发布文件", "镜头组装", "媒体审片", "交接队列", "新建镜头"):
             self.addTab(text)
         self.currentChanged.connect(self.select_page)
         host.tasks_mcv.task_view.item_selected.connect(self.select_task)
@@ -100,6 +100,10 @@ class Workspace(W.QTabBar):
             self.detail.setAlignment(QtCore.Qt.AlignCenter)
         elif page == self.PRODUCTS:
             self.detail = Products(task, panel)
+        elif page == self.ASSEMBLY:
+            from tik_manager4.ui.dialog.shot_assembly import AssemblyView
+
+            self.detail = AssemblyView(panel.manager, task, panel)
         else:
             self.detail = ShotMedia(panel.manager, task, panel)
         self.detail.setWindowFlags(QtCore.Qt.Widget)

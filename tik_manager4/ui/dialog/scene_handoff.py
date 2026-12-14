@@ -11,6 +11,7 @@ from tik_manager4.objects.scene_handoff import (
     binding_options,
     build_plan,
     build_scene,
+    input_status,
     received_inputs,
 )
 from tik_manager4.objects.shot_profile import check_spec, compare_spec, shot_spec
@@ -101,7 +102,7 @@ class SceneBuilder(W.QDialog):
         form.addRow("软件", self.host)
         form.addRow("工作名", self.label)
         layout.addLayout(form)
-        layout.addWidget(W.QLabel("接收文件（可选）"))
+        layout.addWidget(W.QLabel("接收文件或镜头组装（可选）"))
         self.items = W.QListWidget()
         self.items.setMinimumHeight(95)
         layout.addWidget(self.items, 1)
@@ -126,8 +127,11 @@ class SceneBuilder(W.QDialog):
         for row, path in received_inputs(self.manager, self.task, self.category.currentText()):
             if path.suffix.lower() not in accepted:
                 continue
-            status = self.manager.status(row)
-            entry = W.QListWidgetItem(path.name + "    ·    " + status)
+            status = input_status(self.manager, self.task, row)
+            title = (
+                f"组装 v{row['version']:03d} · {path.name}" if row["action"] == "Assembly" else path.name
+            )
+            entry = W.QListWidgetItem(title + "    ·    " + status)
             entry.setData(QtCore.Qt.UserRole, str(path))
             entry.setToolTip(str(path))
             entry.setCheckState(QtCore.Qt.Unchecked)
@@ -154,7 +158,7 @@ class SceneBuilder(W.QDialog):
 
     def preview(self, *_):
         try:
-            path, spec, sources = build_plan(*self.arguments())
+            path, spec, sources = build_plan(*self.arguments(), verify=False)
             a, b = spec["start_frame"] - spec["pre_handle"], spec["end_frame"] + spec["post_handle"]
             detail = (
                 "每份输入一个集合，单相机自动启用。"
@@ -301,9 +305,14 @@ class ScenePanel(W.QDialog):
                     self.exports.setPlaceholderText("原导出对象已缺失，请重新选择")
             self.queue_button.setEnabled(bool(report["exports"]) and not self.queued)
             for row, source in self.scene.inputs():
-                state = self.scene.manager.status(row)
+                state = input_status(self.scene.manager, self.scene.task, row)
                 suffix = "" if state == "已完成" else "  ·  " + state
-                self.sources.addItem(source.name + suffix, (row, str(source)))
+                name = (
+                    f"组装 v{row['version']:03d} · {source.name}"
+                    if row["action"] == "Assembly"
+                    else source.name
+                )
+                self.sources.addItem(name + suffix, (row, str(source)))
             if not self.sources.count():
                 self.status.setText("此工种暂无接收文件")
             else:
@@ -350,7 +359,7 @@ class ScenePanel(W.QDialog):
         binding = self.bindings.currentData()
         data = self.sources.currentData()
         self.apply_button.setEnabled(False)
-        if data and self.scene.manager.status(data[0]) != "已完成":
+        if data and input_status(self.scene.manager, self.scene.task, data[0]) != "已完成":
             self.status.setText("文件或版本有变化，请先在队列更新接收步骤。")
             return
         if not data or not binding:

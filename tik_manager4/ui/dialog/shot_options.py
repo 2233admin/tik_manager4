@@ -35,6 +35,7 @@ class Templates(W.QDialog):
             ("cache", "缓存目录"),
             ("render", "渲染目录"),
             ("review", "审片目录"),
+            ("assembly", "组装目录"),
         ):
             edit = W.QLineEdit(self.original[key])
             self.fields[key] = edit

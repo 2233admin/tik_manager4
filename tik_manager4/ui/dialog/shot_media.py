@@ -37,7 +37,11 @@ def product(path):
         rate = settings["fps"]
         if not math.isfinite(rate) or not 0 < rate <= 240 or data["frames"] != frames(settings["frames"]):
             raise ValueError
-        return {"indices": {n: i for i, n in enumerate(data["frames"])}, "settings": settings}
+        return {
+            "indices": {n: i for i, n in enumerate(data["frames"])},
+            "settings": settings,
+            "record": data,
+        }
     except (KeyError, TypeError, ValueError, OverflowError, OSError, AttributeError):
         return {"invalid": True}
 
@@ -239,6 +243,7 @@ class MediaView(W.QWidget):
         more.setAutoDefault(False)
         menu = W.QMenu(more)
         menu.addAction("放大检查").triggered.connect(self.inspect_image)
+        menu.addAction("来源与依赖").triggered.connect(self.provenance)
         menu.addAction("复制路径").triggered.connect(self.copy)
         more.setMenu(menu)
         title.addWidget(more)
@@ -254,6 +259,19 @@ class MediaView(W.QWidget):
         self.choice.currentIndexChanged.connect(self.render)
         self.channel.currentIndexChanged.connect(self.render)
         self.transform.currentIndexChanged.connect(self.render)
+        self.review = parent
+
+    def provenance(self):
+        from tik_manager4.ui.dialog.shot_provenance import Provenance
+
+        path = self.current()
+        if not path:
+            self.info.setText("当前帧没有文件")
+            return
+        self.review.play_loop.setChecked(False)
+        panel = Provenance(self.review, path, self.frame)
+        panel.exec_()
+        panel.deleteLater()
 
     def current(self):
         if self.choice.currentIndex() < 0:
@@ -602,6 +620,12 @@ class ShotMedia(W.QDialog):
         self.populate()
         self.change_span()
         self.finished.connect(self.shutdown)
+
+    def reject(self):
+        if not self.isWindow():
+            self.window().workspace.reset()
+        else:
+            super().reject()
 
     def library(self):
         from tik_manager4.ui.dialog.review_shelf import ReviewShelf

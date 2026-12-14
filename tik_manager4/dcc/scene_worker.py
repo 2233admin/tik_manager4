@@ -15,6 +15,23 @@ def same_path(left, right):
     return Path(left).resolve() == Path(right).resolve()
 
 
+def dependency_paths(paths):
+    """Include the layers and assets used by a referenced USD, even when its root is unchanged."""
+    files = set(paths)
+    missing = {p for p in files if not Path(p).exists()}
+    for name in list(files - missing):
+        path = Path(name)
+        if path.suffix.lower() not in {".usd", ".usda", ".usdc"} or not path.is_file():
+            continue
+        from pxr import UsdUtils
+
+        layers, assets, unresolved = UsdUtils.ComputeAllDependencies(str(path))
+        files.update(str(Path(layer.realPath).resolve()) for layer in layers if layer.realPath)
+        files.update(str(Path(asset).resolve()) for asset in assets)
+        missing.update(f"{path.name} · {asset}" for asset in unresolved)
+    return sorted(files), sorted(missing)
+
+
 def dependency_stamps(paths):
     """Small file signatures for known scene inputs, not an exhaustive resolver."""
     stamps = {}
@@ -307,6 +324,7 @@ def blender(request, scene, output):
             if c.all_objects and not c.library
         ]
         deps.update(r["path"] for r in refs)
+        deps, missing = dependency_paths(deps)
         return dict(
             exports=exports,
             range=[s.frame_start, s.frame_end],
@@ -316,8 +334,8 @@ def blender(request, scene, output):
             camera=s.camera.name if s.camera else "",
             objects=len(s.objects),
             refs=refs,
-            missing=sorted(p for p in deps if not Path(p).exists()),
-            dependencies=sorted(deps),
+            missing=missing,
+            dependencies=deps,
         )
 
     def load(path):
@@ -380,7 +398,7 @@ def houdini(request, scene, output):
     import hou
 
     def inspect():
-        refs, missing = [], []
+        refs = []
         for node in hou.node("/").allSubChildren(recurse_in_locked_nodes=False):
             if node.type().name().split("::")[0] not in (
                 "sublayer",
@@ -403,8 +421,6 @@ def houdini(request, scene, output):
                 if not path.is_absolute():
                     path = Path(hou.getenv("HIP")) / path
                 path = path.resolve()
-                if not path.is_file():
-                    missing.append(str(path))
                 refs.append(
                     dict(
                         key=parm.path(),
@@ -414,6 +430,7 @@ def houdini(request, scene, output):
                         animated=bool(parm.keyframes()),
                     )
                 )
+        deps, missing = dependency_paths(r["path"] for r in refs)
         stage = hou.node("/stage")
         exports = (
             [
@@ -441,7 +458,7 @@ def houdini(request, scene, output):
             resolution=resolution,
             refs=refs,
             missing=missing,
-            dependencies=[r["path"] for r in refs],
+            dependencies=deps,
         )
 
     def load(path):

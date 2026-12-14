@@ -538,6 +538,11 @@ def run(manager, work, version, source, row, checksum, comment, runner):
                 files=hashes,
                 notes=row.get("comment", "").strip() or comment.strip(),
                 source_hash=checksum,
+                dependencies={
+                    name: stamp
+                    for name, stamp in report.get("dependencies", {}).items()
+                    if not Path(name).is_absolute()
+                },
             )
             manifest = stage / MANIFEST
             manifest.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")

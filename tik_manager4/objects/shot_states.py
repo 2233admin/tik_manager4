@@ -46,6 +46,18 @@ def digest(path):
     return result.hexdigest()
 
 
+def published_elements(task):
+    """Read the same numbered elements as the native publish browser."""
+    for category in task.categories.values():
+        for work in category.works.values():
+            work.publish.scan_publish_versions()
+            for pub in sorted(work.publish.get_versions(), key=lambda v: v.version, reverse=True):
+                if pub.version > 0:
+                    for element in pub.elements:
+                        path = Path(pub.get_element_path(element["type"], relative=False))
+                        yield work, pub, element, path
+
+
 class ShotStates:
     def __init__(self, project):
         self.project = project
@@ -112,7 +124,7 @@ class ShotStates:
             check_spec(metadata, allow_inherited_resolution=True)
         rules = profile(self.project)
         paths = validate(rules, sequence, shot, categories)
-        folders = [paths[key] for key in ("render", "cache", "review")]
+        folders = [paths[key] for key in ("render", "cache", "review", "assembly")]
         parent = "Sequences/" + sequence
         if self.project.find_sub_by_path("Sequences") in (None, -1):
             raise ValueError("请先使用 Asset-Sequence 模板建项目")
@@ -133,7 +145,7 @@ class ShotStates:
 
     def folder(self, task, name=""):
         context = dict(shot=task.name, sequence=task.parent_sub.name)
-        if name.lower() in ("render", "cache", "review"):
+        if name.lower() in ("render", "cache", "review", "assembly"):
             key = name.lower()
             name = validate(profile(self.project), categories=task.categories, **context)[key]
         return self.path(Path(task.parent_sub.path) / task.name / name)

@@ -8,6 +8,7 @@ from unittest.mock import patch
 with TemporaryDirectory() as temp:
     os.environ.update(USERPROFILE=temp, HOME=temp, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
+    from tik_manager4.core import utils
     from tik_manager4.objects.shot_states import ShotStates
     from tik_manager4.ui.Qt import QtWidgets
     from tik_manager4.ui.dialog.shot_capabilities import Capabilities
@@ -15,9 +16,29 @@ with TemporaryDirectory() as temp:
 
     app = QtWidgets.QApplication([])
     root = Path(temp)
+    with patch.dict(os.environ, TIK_PROFILE_ROOT=str(root.resolve())):
+        assert Path(utils.get_home_dir()).samefile(root)
+    with patch.dict(os.environ, TIK_PROFILE_ROOT="."):
+        try:
+            utils.get_home_dir()
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("A relative profile root must not use the DCC working directory")
     commons = root / "Commons"
     commons.mkdir()
     tik = tik_manager4.initialize("Standalone", common_folder=str(commons))
+    plugin = commons / "plugins" / "standalone" / "extension" / "studio_check.py"
+    plugin.write_text(
+        "from tik_manager4.dcc.extension_core import ExtensionCore\n"
+        "class StudioCheck(ExtensionCore):\n"
+        "    def execute(self):\n"
+        "        self.add_function_to_main_menu(self.check, 'Studio Check')\n"
+        "    def check(self):\n"
+        "        self.parent.status_bar.showMessage(self.tik.project.name)\n",
+        encoding="utf-8",
+    )
+    tik.dcc.collect_common_plugins()
     tik.user.set("Admin", "1234")
     assert tik.create_project(str(root / "Pilot"), structure_template="asset_sequence") == 1
     manager = ShotStates(tik.project)
@@ -37,6 +58,9 @@ with TemporaryDirectory() as temp:
     assert tabs.panel is None and main.native_browser.isVisible()
     menus = {a.text(): a for a in main.menu_bar.actions()}
     assert {"File", "Shotgrid", "Kitsu", "UI Elements", "Purgatory", "Help"} <= menus.keys()
+    studio = next(a for a in menus["Standalone"].menu().actions() if a.text() == "Studio Check")
+    studio.trigger()
+    assert main.status_bar.currentMessage() == "Pilot"
     assert any("Publish Scene" in a.text() for a in menus["File"].menu().actions())
     assert main.jump_to_task(first.parent_sub.id, first.id, "Layout")
     menus["State Manager"].trigger()
@@ -74,6 +98,8 @@ with TemporaryDirectory() as temp:
     assert main.jump_to_task(first.parent_sub.id, first.id)
     assert tabs.detail.span == list(range(59, 100))
     assert not media.loop.isActive() and not media.debounce.isActive()
+    tabs.detail.reject()
+    assert tabs.currentIndex() == tabs.BROWSER and main.native_browser.isVisible()
     tabs.setCurrentIndex(tabs.PRODUCTS)
     tabs.detail.dest.setCurrentText("Fx")
     tabs.detail.receive()
@@ -96,6 +122,7 @@ with TemporaryDirectory() as temp:
     assert tabs.isEnabled()
 
     panel = Capabilities(tik, main)
+    assert "studio_check" in panel.table.item(3, 2).text()
     assert panel.table.item(4, 2).text() == "kitsu、shotgrid"
     with patch.dict(os.environ, TIK_BLENDER_EXE="not-a-blender", TIK_HYTHON_EXE="not-a-hython"):
         panel.refresh()

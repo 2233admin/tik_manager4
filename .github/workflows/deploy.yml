@@ -35,6 +35,8 @@ jobs:
         run: python tests/shot_review_smoke.py
       - name: Native project browser and host plugins
         run: python tests/shot_workspace_smoke.py
+      - name: USD shot assembly and version changes
+        run: python tests/shot_assembly_smoke.py
 
   build:
     if: github.event.repository.fork == false
