@@ -9,6 +9,7 @@ from uuid import uuid4
 import shutil
 from tempfile import TemporaryDirectory
 
+from tik_manager4.objects import shot_outputs
 from tik_manager4.objects.shot_profile import check_spec, expand, profile, validate
 
 CATEGORIES = ("Layout", "Animation", "Fx", "Lighting", "Comp")
@@ -229,6 +230,8 @@ class ShotStates:
         if row.get("export"):
             self.validate_export(row["export"])
         source = self.path(row["source"])
+        if row.get("action") in shot_outputs.ACTIONS:
+            shot_outputs.validate(source, row["action"], row.get("media"))
         if not source.is_file():
             raise FileNotFoundError(source)
         work, version = self.project.find_work_by_absolute_path(str(source))
@@ -247,7 +250,7 @@ class ShotStates:
 
     def plan(self, row):
         work, version, source = self.resolve(row)
-        if row["action"] == "Publish":
+        if row["action"] == "Publish" or row["action"] in shot_outputs.ACTIONS:
             return work, version, source
         element = row.get("element", "snapshot")
         pubs = self.snapshots(work, element)
@@ -298,7 +301,8 @@ class ShotStates:
         report["dependencies"] = stored
 
     def changed_dependencies(self, row):
-        for name, previous in row.get("usd_info", {}).get("dependencies", {}).items():
+        info = row.get("media_info", row.get("usd_info", {}))
+        for name, previous in info.get("dependencies", {}).items():
             path = Path(name)
             if not path.is_absolute():
                 path = self.path(path)
@@ -336,6 +340,7 @@ class ShotStates:
         """Project native version counters across enabled rows without reserving a slot."""
         self.check()
         pending, counters, hashes, destinations = {}, {}, {}, {}
+        media_targets = set()
 
         def read_hash(path):
             if path not in hashes:
@@ -348,6 +353,10 @@ class ShotStates:
             source = target = None
             try:
                 work, version, source = self.resolve(row)
+                if row["action"] in shot_outputs.ACTIONS:
+                    target, status = shot_outputs.preview(self, row, work, source, read_hash, media_targets)
+                    yield i, source, target, status, None
+                    continue
                 group = (source.parent, row.get("element", "snapshot"))
                 if row["action"] == "Publish":
                     checksum = read_hash(source)
@@ -389,6 +398,8 @@ class ShotStates:
             work, version, source = self.plan(row)
             if not source.is_file():
                 return "上游文件缺失"
+            if row["action"] in shot_outputs.ACTIONS:
+                return shot_outputs.state(self, work, row, source)
             if row.get("output") and self.path(row["output"]).is_file():
                 if row.get("export") and row.get("published_export", row["export"]) != row["export"]:
                     return "导出设置已变更"
@@ -464,6 +475,9 @@ class ShotStates:
                 continue
             work, version, source = self.plan(row)
             checksum = digest(source)
+            if row["action"] in shot_outputs.ACTIONS:
+                shot_outputs.run(self, work, version, source, row, checksum, comment, runner)
+                continue
             if self.unchanged(row, work, version, source, checksum):
                 old = self.path(row["output"])
                 stamps = dict(stamp=source.stat().st_mtime_ns, output_stamp=old.stat().st_mtime_ns)

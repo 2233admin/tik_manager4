@@ -1,5 +1,7 @@
 """Native Qt controls for saved-scene inspection, metadata checks and handoff."""
 
+import json
+import re
 import time
 from pathlib import Path
 
@@ -399,12 +401,29 @@ def run_process(parent, command, env, timeout, log):
     proc.setProcessEnvironment(config)
     proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
     proc.setStandardOutputFile(str(log))
-    progress = W.QProgressDialog("正在独立进程中处理工程…", "取消", 0, 0, parent)
-    progress.setWindowTitle("Tik Manager")
+    tool = Path(command[0]).stem
+    label = {"ffmpeg": "正在编码 MP4", "ffprobe": "正在验证 MP4", "husk": "正在本机渲染 Karma"}.get(
+        tool.lower(), f"{tool} · 正在读取工程"
+    )
+    request = {}
+    if timeout is None and env.get("TIK_SHOT_REQUEST"):
+        request = json.loads(Path(env["TIK_SHOT_REQUEST"]).read_text(encoding="utf-8"))
+    camera_job = bool(request.get("media"))
+    if camera_job:
+        from tik_manager4.ui.dialog.shot_progress import OutputProgress
+
+        progress = OutputProgress(request, parent)
+    else:
+        progress = W.QProgressDialog(label + "…", "取消", 0, 0, parent)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.setMinimumWidth(360)
+        progress.setWindowTitle("Tik Manager")
+        progress.setMinimumDuration(0)
     progress.setWindowModality(QtCore.Qt.ApplicationModal)
-    progress.setMinimumDuration(0)
     progress.show()
-    start = time.monotonic()
+    start = last_poll = time.monotonic()
+    offset = 0
     try:
         proc.start(command[0], command[1:])
         if not proc.waitForStarted(10000):
@@ -412,10 +431,32 @@ def run_process(parent, command, env, timeout, log):
         while proc.state() != QtCore.QProcess.NotRunning:
             proc.waitForFinished(60)
             W.QApplication.processEvents()
-            if progress.wasCanceled() or time.monotonic() - start > timeout:
+            now = time.monotonic()
+            cancelled = progress.cancelled if camera_job else progress.wasCanceled()
+            if cancelled or (timeout is not None and now - start > timeout):
                 proc.kill()
                 proc.waitForFinished(5000)
-                raise RuntimeError("检查已取消或超时，未登记新版本")
+                raise RuntimeError("已取消或超时，本步骤未登记新版本")
+            if camera_job and now - last_poll > 0.12:
+                last_poll = now
+                try:
+                    with log.open("rb") as stream:
+                        stream.seek(offset)
+                        data = stream.read()
+                        offset += data.rfind(b"\n") + 1
+                except OSError:
+                    continue
+                events = re.findall(rb"TIK_(FRAME|DONE) (\d+) (\d+) (-?\d+)[\r\n]", data)
+                if events:
+                    kind, i, total, frame = events[-1]
+                    progress.update_frame(int(i), int(total), int(frame), kind == b"DONE")
         return proc.exitCode()
     finally:
-        progress.close()
+        if proc.state() != QtCore.QProcess.NotRunning:
+            proc.kill()
+            proc.waitForFinished(5000)
+        if camera_job:
+            progress.shutdown()
+        else:
+            progress.close()
+        progress.deleteLater()

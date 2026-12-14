@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tik_manager4.objects import shot_outputs
 from tik_manager4.objects.shot_profile import DEFAULTS, profile, save_profile, validate
 from tik_manager4.objects.shot_states import FORMATS
 from tik_manager4.ui.Qt import QtCore, QtWidgets as W
@@ -168,10 +169,14 @@ class Plan(W.QDialog):
         errors = []
         for i, src, dst, status, error in manager.preview(only):
             row = manager.rows[i]
-            action = "发布" if row["action"] == "Publish" else "接收 → " + row["dest"]
+            action = shot_outputs.ACTIONS.get(row["action"])
+            if not action:
+                action = "发布" if row["action"] == "Publish" else "接收 → " + row["dest"]
             source = src.name if src else Path(row["source"]).name
             dest = dst.name if dst else "待解析"
             detail = str(src or row["source"]) + "\n→ " + str(dst or "待解析")
+            if row.get("media") and not error:
+                detail += "\n" + shot_outputs.description(row["media"])
             if error:
                 errors.append(error)
                 detail += "\n" + error

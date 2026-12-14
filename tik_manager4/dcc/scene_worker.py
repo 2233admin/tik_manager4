@@ -8,6 +8,7 @@ a normal Tik work version after the staged copy survives a fresh read.
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 
 
 def same_path(left, right):
@@ -325,6 +326,8 @@ def blender(request, scene, output):
             raise RuntimeError("Blender did not open the requested scene")
 
     load(scene)
+    if request.get("inspect_media") or request.get("media"):
+        return media_module()["execute"](request, inspect(), dependency_stamps)
     if request.get("export"):
         return export_with_dependencies(request, inspect, export_blender)
     before = inspect()
@@ -447,6 +450,8 @@ def houdini(request, scene, output):
             raise RuntimeError("Houdini did not open the requested scene")
 
     load(scene)
+    if request.get("inspect_media") or request.get("media"):
+        return media_module()["execute"](request, inspect(), dependency_stamps)
     if request.get("export"):
         return export_with_dependencies(request, inspect, export_stage)
     before = inspect()
@@ -499,6 +504,10 @@ def houdini(request, scene, output):
     return result
 
 
+def media_module():
+    return run_path(str(Path(__file__).with_name("media_worker.py")))
+
+
 def main(request):
     if request.get("build"):
         return build_scene(request)
@@ -522,9 +531,14 @@ if __name__ == "__main__":
     import traceback
 
     job = Path(os.environ["TIK_SHOT_REQUEST"])
+    viewport = os.getenv("TIK_VIEWPORT_JOB") == "1"
     try:
+        if viewport:
+            media_module()["hide_viewport_window"]()
         result = main(json.loads(job.read_text(encoding="utf-8")))
         response = {"data": result}
     except Exception:
         response = {"error": traceback.format_exc()}
     job.with_suffix(".result").write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+    if viewport:
+        media_module()["close_viewport"]()

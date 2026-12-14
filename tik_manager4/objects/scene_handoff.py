@@ -78,11 +78,24 @@ def _run(command, env, timeout, log):
 
 def run_worker(request, runner=_run):
     host = HOSTS[Path(request["scene"]).suffix.lower()]
+    viewport = host == "blender" and request.get("action") == "Playblast"
     script = Path(__file__).resolve().parents[1] / "dcc" / "scene_worker.py"
     command = [str(executable(host))]
     if host == "blender":
+        if viewport:
+            # Viewport renders require a graphical context. Prefer a secondary
+            # screen during startup, then hide only this capture process.
+            x = 48
+            qt = sys.modules.get("tik_manager4.ui.Qt")
+            app = qt.QtWidgets.QApplication.instance() if qt else None
+            if app:
+                screens = [s for s in app.screens() if s != app.primaryScreen()]
+                if screens:
+                    x += screens[0].availableGeometry().x()
+            command += ["--window-geometry", str(x), "100", "640", "480"]
+        else:
+            command.append("-b")
         command += [
-            "-b",
             "--factory-startup",
             "--offline-mode",
             "--disable-autoexec",
@@ -109,7 +122,14 @@ def run_worker(request, runner=_run):
             if env.get("TIK_ORIGINAL_" + name):
                 env[name] = env["TIK_ORIGINAL_" + name]
         env["TIK_SHOT_REQUEST"] = str(job)
-        code = runner(command, env, 240, log)
+        env["TIK_VIEWPORT_JOB"] = "1" if viewport else "0"
+        if request.get("media"):
+            env.update(TEMP=tmp, TMP=tmp, TMPDIR=tmp)
+        # Keep graphics initialization on one thread in our private Windows
+        # hython viewport. Concurrent OpenGL/Vulkan startup can crash H22.
+        if host == "hython" and request.get("action") == "Playblast" and os.name == "nt":
+            env["HOUDINI_MAXTHREADS"] = "1"
+        code = runner(command, env, None if request.get("media") else 240, log)
         result = job.with_suffix(".result")
         if code or not result.is_file():
             tail = log.read_bytes()[-1400:].decode("utf-8", errors="replace") if log.exists() else ""

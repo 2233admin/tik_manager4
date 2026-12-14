@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from tik_manager4.objects import shot_outputs as jobs
 from tik_manager4.objects.shot_states import FORMATS, ShotStates
 from tik_manager4.objects.shot_profile import shot_spec
 from tik_manager4.ui.dialog.shot_options import Templates, Plan, Intake
@@ -13,6 +14,7 @@ from tik_manager4.ui.dialog.scene_handoff import (
     run_process,
 )
 from tik_manager4.ui.dialog.shot_media import ShotMedia
+from tik_manager4.ui.dialog.shot_output import Output
 from tik_manager4.ui.dialog.usd_inspector import UsdInspector
 from tik_manager4.objects.scene_handoff import USD, HOSTS
 from tik_manager4.ui.widgets.common import TikButton
@@ -206,7 +208,7 @@ class StateManager(W.QDialog):
         self.manager = ShotStates(project)
         self.setWindowTitle("State Manager  ·  " + self.manager.root.name)
         self.jump = None
-        self.resize(1200, 675)
+        self.resize(1240, 800)
         self.setAcceptDrops(True)
         layout = W.QVBoxLayout(self)
         self.sequence, self.shot = W.QLineEdit("SQ01"), W.QLineEdit("SH001")
@@ -234,6 +236,7 @@ class StateManager(W.QDialog):
             self.files,
             self.inspect_button,
             ("发布文件", self.products),
+            ("素材库", lambda: self.media(library=True)),
             ("媒体对照", self.media),
             ("复制路径", self.copy_path),
             ("打开目录", self.open_work),
@@ -318,7 +321,7 @@ class StateManager(W.QDialog):
         self.scope = W.QComboBox()
         self.scope.addItems(["当前镜头", "全部镜头"])
         self.kind = W.QComboBox()
-        self.kind.addItems(["全部步骤", "接收", "发布"])
+        self.kind.addItems(["全部步骤", "接收", "发布", "本地渲染", "视口拍屏"])
         self.line(
             queue,
             "范围",
@@ -331,9 +334,16 @@ class StateManager(W.QDialog):
             ("接收版本", self.pin),
             ("步骤备注", self.comment),
         )
+        self.line(
+            queue,
+            ("＋ 本地渲染…", lambda: self.setup_output("Render")),
+            ("＋ 视口拍屏…", lambda: self.setup_output("Playblast")),
+            ("编辑出图步骤…", self.setup_output),
+            ("对照选中产物", self.compare_output),
+        )
         self.table = W.QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
-            ["步骤", "工作版本", "目标", "版本策略", "状态", "最近产物", "备注"]
+            ["步骤", "工作版本", "目标", "版本 / 帧段", "状态", "最近产物", "备注"]
         )
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
@@ -341,6 +351,8 @@ class StateManager(W.QDialog):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setColumnWidth(0, 70)
         self.table.setColumnWidth(1, 265)
+        self.table.setColumnWidth(2, 147)
+        self.table.setColumnWidth(3, 116)
         self.table.setColumnWidth(5, 300)
         self.table.verticalHeader().setDefaultSectionSize(36)
         queue.addWidget(self.table, 1)
@@ -356,7 +368,7 @@ class StateManager(W.QDialog):
         )
         self.line(
             queue,
-            ("预览交接", self.plan),
+            ("预览队列", self.plan),
             ("检查队列", self.inspect),
             ("执行选中步骤", lambda: self.execute(self.selected())),
             ("执行可见队列", self.execute),
@@ -441,7 +453,7 @@ class StateManager(W.QDialog):
     def filter_rows(self, *_):
         task = self.shots.currentData()
         prefix = self.manager.folder(task) if task else None
-        action = ("", "Input", "Publish")[self.kind.currentIndex()]
+        action = ("", "Input", "Publish", "Render", "Playblast")[self.kind.currentIndex()]
         for i, row in enumerate(self.manager.rows):
             matches = self.scope.currentIndex() or (
                 prefix and prefix in self.manager.path(row["source"]).parents
@@ -482,8 +494,49 @@ class StateManager(W.QDialog):
             self.files.setCurrentIndex(max(0, self.files.findData(str(dialog.new_file))))
             self.message.setText("已另存 " + str(dialog.new_file))
 
-    def media(self):
-        ShotMedia(self.manager, self.task(), self).exec_()
+    def media(self, library=False):
+        panel = ShotMedia(self.manager, self.task(), self)
+        if library:
+            QtCore.QTimer.singleShot(0, panel.library)
+        panel.exec_()
+        panel.deleteLater()
+
+    def setup_output(self, action=None):
+        index = None
+        if action is None:
+            index = self.selected()
+            row = self.manager.rows[index]
+            action = row["action"]
+            if action not in jobs.ACTIONS:
+                raise ValueError("请选择渲染或拍屏步骤")
+            source = self.manager.path(row["source"])
+        else:
+            source = self.work_path()
+        report = jobs.inspect(self.manager, source, runner=lambda *args: run_process(self, *args))
+        dialog = Output(self.manager, source, action, report, index, self)
+        if dialog.exec_():
+            self.kind.setCurrentIndex(0)
+            self.refresh()
+            self.tabs.setCurrentIndex(0)
+            self.table.selectRow(dialog.index)
+            self.follow_source(dialog.index)
+            self.message.setText(
+                f"已保存 {dialog.count} 个出图步骤。点击「执行选中步骤」开始，双击产物可打开目录。"
+            )
+
+    def compare_output(self):
+        row = self.manager.rows[self.selected()]
+        if row["action"] not in jobs.ACTIONS or not row.get("output"):
+            raise ValueError("请选择已有产物的渲染或拍屏步骤")
+        path = self.manager.path(row["output"])
+        work, _, _ = self.manager.resolve(row)
+        dialog = ShotMedia(self.manager, work.parent_task, self)
+        try:
+            dialog.select_output(path)
+            dialog.exec_()
+        finally:
+            dialog.shutdown()
+            dialog.deleteLater()
 
     def comment(self):
         index = self.selected()
@@ -804,7 +857,7 @@ class StateManager(W.QDialog):
         try:
             self.manager.run(only, comment=self.batch.text(), runner=lambda *args: run_process(self, *args))
             self.batch.clear()
-            self.message.setText("交接完成，已跳过内容一致的版本。")
+            self.message.setText("队列执行完成，已跳过内容一致的版本。")
         finally:
             self.refresh()
 
@@ -827,25 +880,30 @@ class StateManager(W.QDialog):
                 )
             )
             spec = row.get("export")
-            changed = list(self.manager.changed_dependencies(row)) if spec else []
+            media = row.get("media")
+            changed = list(self.manager.changed_dependencies(row)) if spec or media else []
             values = (
-                "导出" if spec else "发布" if publish else "接收",
+                jobs.ACTIONS.get(row["action"]) or ("导出" if spec else "发布" if publish else "接收"),
                 Path(row["source"]).name,
-                "USD"
+                f"{jobs.FORMATS.get(media['format'], '?')}  ·  {media['name']}"
+                if media
+                else "USD"
                 if spec
                 else "Tik 快照"
                 if publish
                 else row["dest"] + " / " + row.get("element", "snapshot"),
-                "指定工作版" if publish else mode,
+                f"F{media['frames']}" if media else "指定工作版" if publish else mode,
                 self.manager.status(row) if row["enabled"] else "停用",
                 Path(row.get("output", "")).name,
-                row.get("comment", "") or (spec["key"] if spec else ""),
+                row.get("comment", "") or (spec["key"] if spec else media["camera"] if media else ""),
             )
             for col, value in enumerate(values):
                 item = W.QTableWidgetItem(value)
                 item.setToolTip(row["source"] if col == 1 else row.get("output", "") if col == 5 else value)
                 if spec:
                     item.setToolTip(f"{spec['key']}  ·  {spec['start']}–{spec['end']}\n" + item.toolTip())
+                if media:
+                    item.setToolTip(jobs.description(media) + "\n" + item.toolTip())
                 if col == 4 and changed:
                     item.setToolTip(item.toolTip() + "\n" + "\n".join(changed))
                 self.table.setItem(i, col, item)

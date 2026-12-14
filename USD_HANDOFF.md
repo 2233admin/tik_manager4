@@ -33,6 +33,10 @@ Run each script in a fresh process. The standalone tests allocate disposable pro
 | `python tests/state_manager_smoke.py` | Native versions, snapshots, pins, Promote, repeat runs and missing sources |
 | `python tests/shot_workflow_smoke.py` | Templates, scoped execution, collisions, notes, media grouping, optional USD inspection and aliases |
 | `python tests/shot_scene_smoke.py` | Real Blender and licensed hython, first versions, replacement, active camera, saved-scene export and input updates |
+| `python tests/shot_review_smoke.py` | Disposable images, both wipe directions, dissolve, difference, notes, tags, favorites, thumbnails and frame maps |
+| `python tests/shot_output_smoke.py` | A temporary cube and sound strip in Blender, actual viewport capture, audio sample checks, Cycles and multilayer EXR. Requires a graphical session, FFmpeg and FFprobe |
+
+The Windows fork workflow runs the standalone project, queue, workflow and review checks. The publisher's signed release job stays on the source repository. Real DCC tests are opt-in on a workstation with the required software.
 
 For a separate native extractor/ingestor check, provide an empty `TIK_SMOKE_DIR` to three fresh processes. Set `TIK_TEST_QT` to compatible Qt bindings if necessary. Run `tests/shot_usd_smoke.py` first with `PHASE=Layout` under background Blender, then with `PHASE=Fx` under hython, then with `PHASE=Check` under background Blender. It measures a moving box at three frames. This test uses no production files.
 

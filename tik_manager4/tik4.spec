@@ -5,7 +5,7 @@ st_a = Analysis(
     pathex=['external\\shotgunsoftware', 'external\\kitsu'],
     binaries=[],
     datas=[('ui\\theme', 'ui\\theme'), ('external\\shotgunsoftware\\tank_vendor\\shotgun_api3\\lib\\certifi\\cacert.pem', 'tank_vendor\\shotgun_api3\\lib\\certifi'),
-           ('dcc/scene_worker.py', 'tik_manager4/dcc')],
+           ('dcc/scene_worker.py', 'tik_manager4/dcc'), ('dcc/media_worker.py', 'tik_manager4/dcc')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
