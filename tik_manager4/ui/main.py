@@ -525,6 +525,8 @@ class MainUI(QtWidgets.QMainWindow):
         # pylint: disable=too-many-statements
         self.setMenuBar(self.menu_bar)
         file_menu = self.menu_bar.addMenu("File")
+        state_action = self.menu_bar.addAction("State Manager")
+        state_action.triggered.connect(self.open_state_manager)
         # build extensions before window and help menus
         self.build_extensions()
         window_menu = self.menu_bar.addMenu("UI Elements")
@@ -1082,6 +1084,12 @@ class MainUI(QtWidgets.QMainWindow):
         release_object = self.tik.get_latest_release()
         dialog = UpdateDialog(release_object, parent=self)
         dialog.show()
+
+    def open_state_manager(self):
+        from tik_manager4.ui.dialog.shot_states import StateManager
+        dialog = StateManager(self.tik.project, self)
+        dialog.exec_()
+        self.refresh_project()
 
     def refresh_project(self):
         """Refresh the project ui."""
