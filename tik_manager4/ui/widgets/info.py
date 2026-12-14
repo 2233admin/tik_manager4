@@ -47,12 +47,10 @@ class LightboxDialog(QtWidgets.QDialog):
         max_h = screen_size.height() * 0.9
         
         if Path(self.media_path).suffix.lower() in [".gif", ".webp"]:
-            movie = QtGui.QMovie(self.media_path)
-            movie.setScaledSize(QtCore.QSize(int(max_w), int(max_h))) # This might distort if not careful, but QMovie scaling is tricky
-            # Better to not scale movie or scale properly? 
-            # QMovie doesn't support aspect ratio scaling easily without subclassing or manual frame handling.
-            # For now let's just show it. If it's too big it might be an issue.
-            # Let's try to just set it.
+            movie = QtGui.QMovie(self.media_path, parent=self.label)
+            if movie.jumpToFrame(0):
+                size = movie.currentPixmap().size()
+                movie.setScaledSize(size.scaled(int(max_w), int(max_h), QtCore.Qt.KeepAspectRatio))
             self.label.setMovie(movie)
             movie.start()
         else:
@@ -72,6 +70,7 @@ class ImageWidget(QtWidgets.QLabel):
     def __init__(self):
         super().__init__()
         self.aspect_ratio = 1.0
+        self.fit_frame = False
         self.settings = None
         self.ratio_key = "ThumbnailDisplayRatio"
         size_policy = QtWidgets.QSizePolicy(
@@ -111,8 +110,6 @@ class ImageWidget(QtWidgets.QLabel):
             # don't start but show the first frame
             self.q_media.jumpToFrame(0)
             self.q_media.frameChanged.connect(self.update)
-            self.setAttribute(QtCore.Qt.WA_NoSystemBackground)
-            # self.setMovie(self.q_media) # We draw manually
             self.is_movie = True
         else:
             self.q_media = QtGui.QPixmap(media_path)
@@ -126,7 +123,7 @@ class ImageWidget(QtWidgets.QLabel):
         self.set_media("")
 
     def paintEvent(self, event):
-        """Paint the image or movie frame with aspect fill."""
+        """Preserve the film gate when the project requests an uncropped preview."""
         painter = QtGui.QPainter(self)
         
         # Determine what to draw
@@ -140,7 +137,6 @@ class ImageWidget(QtWidgets.QLabel):
             super().paintEvent(event)
             return
 
-        # Calculate Aspect Fill
         widget_rect = self.rect()
         widget_w = widget_rect.width()
         widget_h = widget_rect.height()
@@ -151,13 +147,12 @@ class ImageWidget(QtWidgets.QLabel):
         pix_w = pixmap.width()
         pix_h = pixmap.height()
         
-        # Scale factor to cover the widget
         scale_w = widget_w / pix_w
         scale_h = widget_h / pix_h
-        scale = max(scale_w, scale_h)
+        scale = min(scale_w, scale_h) if self.fit_frame else max(scale_w, scale_h)
         
-        new_w = int(pix_w * scale)
-        new_h = int(pix_h * scale)
+        new_w = max(1, round(pix_w * scale))
+        new_h = max(1, round(pix_h * scale))
         
         # Center the image
         x = (widget_w - new_w) // 2

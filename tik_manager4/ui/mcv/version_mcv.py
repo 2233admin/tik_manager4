@@ -321,7 +321,7 @@ class TikVersionWidget(QtWidgets.QWidget):
         self.info.thumbnail.setAlignment(QtCore.Qt.AlignCenter)
 
         # Set aspect ratio from settings
-        self.info.thumbnail.set_preview_settings(self.project.preview_settings)
+        self.update_preview_settings()
 
         self._main_layout.addWidget(self.info.thumbnail)
 
@@ -943,8 +943,8 @@ class TikVersionWidget(QtWidgets.QWidget):
 
     def update_preview_settings(self):
         """Update the preview settings."""
-        # Trigger resize to apply new aspect ratio
-        # The widget handles reading the settings itself
+        self.info.thumbnail.fit_frame = self.project.settings.get("thumbnail_framing") == "Fit"
+        self.info.thumbnail.set_preview_settings(self.project.preview_settings)
         self.info.thumbnail.adjust_height_to_ratio()
 
     def on_replace_thumbnail(self, mode="view"):

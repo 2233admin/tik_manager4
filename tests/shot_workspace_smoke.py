@@ -1,5 +1,6 @@
 """Use Tik's actual window, task selection, versions and project changes."""
 
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,8 +10,11 @@ with TemporaryDirectory() as temp:
     os.environ.update(USERPROFILE=temp, HOME=temp, QT_QPA_PLATFORM="offscreen")
     import tik_manager4
     from tik_manager4.core import utils
-    from tik_manager4.objects.shot_states import ShotStates
-    from tik_manager4.ui.Qt import QtWidgets
+    from tik_manager4.objects.shot_outputs import MANIFEST
+    from tik_manager4.objects.shot_states import ShotStates, digest
+    from tik_manager4.ui.Qt import QtCore, QtGui, QtWidgets
+    from tik_manager4.ui.dialog.settings_dialog import SettingsDialog
+    from tik_manager4.ui.dialog.shot_provenance import Provenance
     from tik_manager4.ui.dialog.shot_capabilities import Capabilities
     from tik_manager4.ui.main import MainUI
 
@@ -121,6 +125,74 @@ with TemporaryDirectory() as temp:
     main.toggle_purgatory_mode(False)
     assert tabs.isEnabled()
 
+    # The project controls framing without changing shared preview defaults.
+    manager = ShotStates(tik.project)
+    image = manager.folder(first, "Render") / "Beauty" / "v001" / "Shot.000084.png"
+    image.parent.mkdir(parents=True)
+    wide = QtGui.QPixmap(512, 120)
+    red = QtGui.QColor("red")
+    wide.fill(red)
+    assert wide.save(str(image))
+    thumbnail = main.versions_mcv.info.thumbnail
+    assert not thumbnail.fit_frame
+    shared = commons / "preview_settings.json"
+    original = shared.read_bytes()
+    settings = SettingsDialog(tik, parent=main)
+    combo = next(c for c in settings.findChildren(QtWidgets.QComboBox) if c.findText("Fit") >= 0)
+    assert combo.currentText() == "Fill"
+    combo.setCurrentText("Fit")
+    settings.apply_settings(close_dialog=True)
+    app.processEvents()
+    assert shared.read_bytes() == original
+    assert thumbnail.fit_frame
+    thumbnail.set_media(str(image))
+    view = thumbnail.grab().toImage()
+    assert view.pixelColor(view.width() // 2, view.height() // 2) == red
+    assert view.pixelColor(view.width() // 2, view.height() // 10) != red
+
+    # Trace a frame back to v001 after v002 has been added under the same name.
+    assert manager.add(first, "Layout", "Plate", source) != path
+    manifest = image.parent / MANIFEST
+    record = dict(
+        settings={"format": "png", "frames": "84", "fps": 25},
+        source=path.relative_to(manager.root).as_posix(), work_version=1, source_hash=digest(path),
+        dependencies={}, engine="Cycles", frames=[84], files={image.name: digest(image)},
+    )
+    manifest.write_text(json.dumps(record))
+    assert main.jump_to_task(first.parent_sub.id, first.id, "Layout")
+    tabs.setCurrentIndex(tabs.MEDIA)
+    media = tabs.detail
+    media.select_output(image)
+    media.debounce.stop()
+    media.decode()
+    stale = Provenance(media, image, 84)
+    manifest.write_text(json.dumps(dict(record, work_version=2)))
+    stale.locate.click()
+    assert stale.jump is None and not stale.locate.isEnabled()
+    wrong = Provenance(media, image, 84)
+    wrong.locate.click()
+    assert wrong.jump is None and not wrong.locate.isEnabled()
+    # An identically named shot from a different sequence must never be selected.
+    unrelated = manager.add(other, "Layout", "Plate", source)
+    manifest.write_text(json.dumps(dict(record, source=unrelated.relative_to(manager.root).as_posix())))
+    unrelated_dialog = Provenance(media, image, 84)
+    unrelated_dialog.locate.click()
+    assert not unrelated_dialog.jump and not unrelated_dialog.locate.isEnabled()
+    manifest.write_text(json.dumps(record))
+
+    def locate():
+        dialog = app.activeModalWidget()
+        if isinstance(dialog, Provenance) and dialog.locate.isVisible():
+            dialog.locate.click()
+        if app.activeModalWidget():
+            app.activeModalWidget().reject()
+
+    QtCore.QTimer.singleShot(0, locate)
+    media.views[0].provenance()
+    assert tabs.currentIndex() == tabs.BROWSER and main.categories_mcv.mode == 0
+    assert main.versions_mcv.get_selected_version_number() == 1
+    assert main.versions_mcv.base.get_last_version() == 2
+
     panel = Capabilities(tik, main)
     assert "studio_check" in panel.table.item(3, 2).text()
     assert panel.table.item(4, 2).text() == "kitsu、shotgrid"
@@ -130,6 +202,7 @@ with TemporaryDirectory() as temp:
     main.open_state_manager()
     assert tik.create_project(str(root / "Empty"), structure_template="empty") == 1
     main.on_set_project()
+    assert not thumbnail.fit_frame and thumbnail.settings is tik.project.preview_settings
     assert tabs.panel is None and tabs.currentIndex() == tabs.BROWSER
     tabs.setCurrentIndex(tabs.MEDIA)
     assert tabs.panel.manager.root.samefile(root / "Empty")

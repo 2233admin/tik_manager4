@@ -1163,6 +1163,7 @@ class MainUI(QtWidgets.QMainWindow):
     def on_set_project(self, message=""):
         """Show a status message."""
         self.workspace.reset()
+        self.versions_mcv.update_preview_settings()
         self.management_lock()
         self.status_bar.showMessage(message, 3000)
         self.refresh_subprojects()

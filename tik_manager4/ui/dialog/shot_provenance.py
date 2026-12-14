@@ -17,6 +17,7 @@ class Provenance(W.QDialog):
         self.resize(920, 520)
         self.manager = review.manager
         self.path = path
+        self.jump = None
         self.targets = []
         layout = W.QVBoxLayout(self)
         self.table = W.QTreeWidget()
@@ -32,6 +33,9 @@ class Provenance(W.QDialog):
         row.addWidget(button("复制所选", self.copy))
         self.check = button("核对源文件与当前帧", self.verify)
         row.addWidget(self.check)
+        self.locate = button("在版本栏查看", self.select_work)
+        self.locate.hide()
+        row.addWidget(self.locate)
         row.addWidget(button("关闭", self.accept))
         self.add("画面", path.name)
         self.add("位置", path.parent)
@@ -73,8 +77,14 @@ class Provenance(W.QDialog):
             ("产物 SHA-256", self.path, data["files"][self.path.name]),
         ):
             self.targets.append((self.add(title, expected), path, expected))
-        # Only the local queue knows about dependencies outside this project.
         checksum = digest(self.path.parent / MANIFEST)
+        review = self.parentWidget()
+        number = data.get("work_version")
+        workspace = getattr(review.window(), "workspace", None)
+        if workspace is not None and type(number) is int and frame in metadata["indices"]:
+            self.source = source, number, checksum
+            self.locate.show()
+        # Only the local queue knows about dependencies outside this project.
         stored = next(
             (
                 r["media_info"].get("dependencies", {})
@@ -100,6 +110,25 @@ class Provenance(W.QDialog):
             else:
                 state = "缺失"
             self.add("项目外" if external else path.suffix or "文件", name, state)
+
+    def select_work(self):
+        """Return to this task's recorded work version, even if there are newer versions."""
+        source, number, checksum = self.source
+        project = self.manager.project
+        try:
+            if Path(project.absolute_path).resolve() != self.manager.root:
+                raise ValueError("项目已切换")
+            if digest(self.path.parent / MANIFEST) != checksum:
+                raise ValueError("出图记录已更新，请重新查看来源")
+            work, version = project.find_work_by_absolute_path(str(source))
+            if not work or version != number or work.task_id != self.parentWidget().task.id:
+                raise ValueError("工作版本与当前镜头或出图记录不符")
+        except (ValueError, OSError) as error:
+            self.add("无法定位", error)
+            self.locate.setEnabled(False)
+            return
+        self.jump = work, version
+        self.accept()
 
     def verify(self):
         for item, path, expected in self.targets:

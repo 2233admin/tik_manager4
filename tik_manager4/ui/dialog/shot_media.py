@@ -272,6 +272,10 @@ class MediaView(W.QWidget):
         panel = Provenance(self.review, path, self.frame)
         panel.exec_()
         panel.deleteLater()
+        if panel.jump:
+            host = self.review.window()
+            if not host.workspace.locate(*panel.jump):
+                host.status_bar.showMessage("版本栏未找到出图记录中的工作版本", 5000)
 
     def current(self):
         if self.choice.currentIndex() < 0:

@@ -471,6 +471,13 @@ class SettingsDialog(QtWidgets.QDialog):
         project_widget_item.addChild(project_settings_item)
 
         project_settings_ui_definition = {
+            "thumbnail_framing": {
+                "display_name": "Thumbnail Framing",
+                "type": DataTypes.COMBO.value,
+                "items": ["Fill", "Fit"],
+                "value": self.main_object.project.settings.get("thumbnail_framing", "Fill"),
+                "tooltip": "Fit shows the entire frame. Fill crops the edges to fill the thumbnail.",
+            },
             "branching_mode": {
                 "display_name": "Branching Mode",
                 "type": DataTypes.COMBO.value,
