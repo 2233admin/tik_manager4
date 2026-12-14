@@ -537,6 +537,9 @@ class MainUI(QtWidgets.QMainWindow):
         file_menu = self.menu_bar.addMenu("File")
         state_action = self.menu_bar.addAction("State Manager")
         state_action.triggered.connect(self.open_state_manager)
+        scene_action = file_menu.addAction("场景状态…")
+        scene_action.setShortcut("Ctrl+Shift+M")
+        scene_action.triggered.connect(lambda: self.workspace.open_scene())
         jump = self.menu_bar.addAction("快速定位")
         jump.setShortcut("Ctrl+Shift+J")
         jump.triggered.connect(self.quick_jump)
@@ -1121,7 +1124,7 @@ class MainUI(QtWidgets.QMainWindow):
         return task.id == task_id
 
     def open_state_manager(self):
-        self.workspace.open_queue()
+        self.workspace.open_scene(fallback=self.workspace.QUEUE)
 
     def show_capabilities(self):
         from tik_manager4.ui.dialog.shot_capabilities import Capabilities

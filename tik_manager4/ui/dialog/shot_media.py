@@ -3,86 +3,18 @@
 import json
 from collections import OrderedDict
 from pathlib import Path
-import re
-import math
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from tik_manager4.objects import shot_exr
 from tik_manager4.objects.shot_profile import frames, shot_spec
-from tik_manager4.objects.shot_outputs import MANIFEST, ffmpeg_tool
+from tik_manager4.objects.shot_outputs import MANIFEST as MANIFEST, ffmpeg_tool
+from tik_manager4.objects.review_media import MOVIES, STILLS, SEQUENCE as SEQUENCE, collect, product
 from tik_manager4.ui.Qt import QtCore, QtGui, QtWidgets as W
 from tik_manager4.ui.widgets.common import TikButton
 from tik_manager4.ui.dialog.review_compare import CompareCanvas, InspectImage
 from tik_manager4.ui.dialog.review_cache import MovieCache
 from tik_manager4.ui.dialog.review_notes import ReviewNotes
-
-MOVIES = {".mov", ".mp4", ".mkv", ".webm", ".avi", ".m4v"}
-STILLS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".exr", ".dpx"}
-SEQUENCE = re.compile(r"^(.*?[_.\-])(-?\d{3,8})$")
-
-
-def product(path):
-    """Read a Tik output's exact frame map. Unmanaged media keeps its original timing."""
-    manifest = path.parent / MANIFEST
-    if not manifest.is_file():
-        return {}
-    try:
-        if manifest.stat().st_size > 32 * 1024**2:
-            raise ValueError
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-        if path.name not in data["files"]:
-            return {}
-        settings = data["settings"]
-        rate = settings["fps"]
-        if not math.isfinite(rate) or not 0 < rate <= 240 or data["frames"] != frames(settings["frames"]):
-            raise ValueError
-        return {
-            "indices": {n: i for i, n in enumerate(data["frames"])},
-            "settings": settings,
-            "record": data,
-        }
-    except (KeyError, TypeError, ValueError, OverflowError, OSError, AttributeError):
-        return {"invalid": True}
-
-
-def collect(manager, task):
-    """Enumerate ordinary files and group frame sequences without grouping v001 versions."""
-    singles, groups = [], {}
-    visited = set()
-    for role in ("Review", "Render"):
-        folder = manager.folder(task, role)
-        if not folder.is_dir():
-            continue
-        for path in sorted(folder.rglob("*")):
-            ext = path.suffix.lower()
-            if (
-                ext not in MOVIES | STILLS
-                or not path.is_file()
-                or any(p.startswith(".tik-output-") for p in path.relative_to(folder).parts)
-            ):
-                continue
-            try:
-                real = manager.path(path)
-            except ValueError:
-                continue
-            if real in visited:
-                continue
-            visited.add(real)
-            match = SEQUENCE.fullmatch(path.stem)
-            if ext in STILLS and match:
-                group = path.with_name(match[1] + "#" * len(match[2]) + ext)
-                groups.setdefault((role, folder, group), {})[int(match[2])] = real
-            else:
-                singles.append((role, path.relative_to(folder).as_posix(), real))
-    for (role, folder, group), sequence in groups.items():
-        if len(sequence) == 1:
-            path = next(iter(sequence.values()))
-            singles.append((role, path.name, path))
-        else:
-            name = f"{group.relative_to(folder).as_posix()}  [{min(sequence)}–{max(sequence)}]"
-            singles.append((role, name, sequence))
-    return sorted(singles, key=lambda item: (item[0], item[1].casefold()))
 
 
 class Reference:
@@ -205,7 +137,7 @@ class FrameImage(W.QLabel):
 class MediaView(W.QWidget):
     updated = QtCore.Signal()
 
-    def __init__(self, items, first, fps, parent):
+    def __init__(self, items, first, fps, parent, title_widget=None):
         super().__init__(parent)
         self.first, self.fps = first, fps
         self.choice = W.QComboBox()
@@ -236,7 +168,12 @@ class MediaView(W.QWidget):
         self.transform.addItems(["AgX", "Standard", "线性"])
         self.transform.setToolTip("EXR 快览 · Blender OCIO → sRGB，不套用工程曝光、Look 或曲线")
         title = W.QHBoxLayout()
-        title.addWidget(self.choice, 3)
+        if title_widget is None:
+            title.addWidget(self.choice, 3)
+        else:
+            self.choice.setParent(self)
+            self.choice.hide()
+            title.addWidget(title_widget, 3)
         title.addWidget(self.channel, 1)
         title.addWidget(self.transform)
         more = TikButton(text="画面")
@@ -245,6 +182,10 @@ class MediaView(W.QWidget):
         menu.addAction("放大检查").triggered.connect(self.inspect_image)
         menu.addAction("来源与依赖").triggered.connect(self.provenance)
         menu.addAction("复制路径").triggered.connect(self.copy)
+        if isinstance(parent, ShotMedia):
+            menu.addSeparator()
+            menu.addAction("完整版本加入播放列表…").triggered.connect(lambda: self.add_to_list(False))
+            menu.addAction("审片帧段加入播放列表…").triggered.connect(lambda: self.add_to_list(True))
         more.setMenu(menu)
         title.addWidget(more)
         self.channel.hide()
@@ -260,6 +201,11 @@ class MediaView(W.QWidget):
         self.channel.currentIndexChanged.connect(self.render)
         self.transform.currentIndexChanged.connect(self.render)
         self.review = parent
+
+    def add_to_list(self, trimmed):
+        from tik_manager4.ui.dialog.playlists import add_current
+
+        add_current(self.review, self, trimmed)
 
     def provenance(self):
         from tik_manager4.ui.dialog.shot_provenance import Provenance

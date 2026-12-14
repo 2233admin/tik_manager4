@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install standalone test dependencies
-        run: python -m pip install "PySide6-Essentials>=6.8,<7" "usd-core>=25.5" requests
+        run: python -m pip install "PySide6-Essentials>=6.8,<7" "usd-core>=25.5" "opentimelineio>=0.18,<0.19" requests
       - name: Project templates
         run: python tests/project_usd_smoke.py
       - name: State Manager
@@ -37,6 +37,12 @@ jobs:
         run: python tests/shot_workspace_smoke.py
       - name: USD shot assembly and version changes
         run: python tests/shot_assembly_smoke.py
+      - name: Per-version scene states
+        run: python tests/scene_states_smoke.py
+      - name: Library and task assignment
+        run: python tests/studio_smoke.py
+      - name: OTIO interchange and review playlists
+        run: python tests/editorial_smoke.py
 
   build:
     if: github.event.repository.fork == false

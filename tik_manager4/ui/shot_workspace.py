@@ -5,15 +5,18 @@ from tik_manager4.ui.Qt import QtCore, QtWidgets as W
 
 class Workspace(W.QTabBar):
     BROWSER, WORK, PRODUCTS, ASSEMBLY, MEDIA, QUEUE, CREATE = range(7)
+    STATES, LIBRARY, ASSIGNMENTS, PLAYLISTS = range(7, 11)
 
     def __init__(self, host):
         super().__init__(host)
         self.host = host
         self.panel = self.detail = None
+        self.last_playlist = None
         self._sizes = None
         self.setExpanding(False)
         self.setDrawBase(False)
-        for text in ("项目浏览", "工作文件", "发布文件", "镜头组装", "媒体审片", "交接队列", "新建镜头"):
+        for text in ("项目浏览", "工作文件", "发布文件", "镜头组装", "媒体审片", "交接队列",
+                     "新建镜头", "场景状态", "素材库", "任务分派", "播放列表"):
             self.addTab(text)
         self.currentChanged.connect(self.select_page)
         host.tasks_mcv.task_view.item_selected.connect(self.select_task)
@@ -24,6 +27,25 @@ class Workspace(W.QTabBar):
     def open_queue(self):
         if self.isEnabled():
             self.setCurrentIndex(self.QUEUE)
+
+    def open_scene(self, fallback=None):
+        if not self.isEnabled():
+            return
+        from tik_manager4.objects.scene_states import active_file
+
+        path = active_file(self.host.tik.dcc)
+        if path:
+            work, _ = self.host.tik.project.find_work_by_absolute_path(str(path))
+            if work:
+                task = work.parent_task
+                if not self.host.jump_to_task(task.parent_sub.id, task.id, work.category):
+                    self.host.status_bar.showMessage("当前工作未在项目树中找到", 5000)
+                    return
+                self.setCurrentIndex(self.STATES)
+                if hasattr(self.detail, "select_scene"):
+                    self.detail.select_scene(path)
+                return
+        self.setCurrentIndex(self.STATES if fallback is None else fallback)
 
     def reset(self):
         if self.currentIndex():
@@ -60,7 +82,13 @@ class Workspace(W.QTabBar):
         from tik_manager4.ui.dialog.shot_states import StateManager
 
         try:
+            selected = None
             if self.panel is None:
+                if index == self.STATES:
+                    versions = self.host.versions_mcv
+                    value = versions.get_selected_version()
+                    if getattr(value, "scene_path", None) and versions.base:
+                        selected = versions.base.get_abs_project_path(value.scene_path)
                 panel = StateManager(self.host.tik.project, self.host, workspace=self)
                 self._sizes = self.host.splitter.sizes()
                 self.host.native_browser.hide()
@@ -77,6 +105,8 @@ class Workspace(W.QTabBar):
                 self.host.splitter.setSizes([a, b, width - a - b, 0])
                 panel.show()
             self.show_page()
+            if selected and hasattr(self.detail, "select_scene"):
+                self.detail.select_scene(selected)
         except Exception as exc:
             self.reset()
             self.host.status_bar.showMessage(str(exc), 10000)
@@ -85,6 +115,10 @@ class Workspace(W.QTabBar):
         if self.panel is None:
             return
         self.panel.set_task(task)
+        if self.currentIndex() in (self.LIBRARY, self.ASSIGNMENTS, self.PLAYLISTS) and self.detail:
+            if hasattr(self.detail, "follow_task"):
+                self.detail.follow_task(task)
+            return
         self.show_page()
 
     def show_page(self):
@@ -94,14 +128,30 @@ class Workspace(W.QTabBar):
         panel, page = self.panel, self.currentIndex()
         task = panel.shots.currentData()
         panel.file_bar.setVisible(page in (self.WORK, self.QUEUE))
-        panel.task_bar.setVisible(page != self.CREATE)
+        panel.task_bar.setVisible(page not in (self.CREATE, self.ASSIGNMENTS, self.PLAYLISTS, self.LIBRARY))
         panel.message.clear()
         if page in (self.WORK, self.QUEUE, self.CREATE):
             panel.tabs.setCurrentIndex({self.WORK: 1, self.QUEUE: 0, self.CREATE: 2}[page])
             return
-        if not task:
+        if page == self.ASSIGNMENTS:
+            from tik_manager4.ui.dialog.assignments import AssignmentView
+
+            self.detail = AssignmentView(panel)
+        elif page == self.LIBRARY:
+            from tik_manager4.ui.dialog.asset_library import AssetBrowser
+
+            self.detail = AssetBrowser(panel)
+        elif page == self.PLAYLISTS:
+            from tik_manager4.ui.dialog.playlists import PlaylistView
+
+            self.detail = PlaylistView(panel)
+        elif not task:
             self.detail = W.QLabel("在左侧选择任务")
             self.detail.setAlignment(QtCore.Qt.AlignCenter)
+        elif page == self.STATES:
+            from tik_manager4.ui.dialog.scene_states import SceneStatesView
+
+            self.detail = SceneStatesView(panel)
         elif page == self.PRODUCTS:
             self.detail = Products(task, panel)
         elif page == self.ASSEMBLY:
@@ -134,6 +184,8 @@ class Workspace(W.QTabBar):
                 source = self.detail
             elif self.currentIndex() in (self.QUEUE, self.WORK):
                 source = self.panel
+            elif self.currentIndex() == self.STATES and hasattr(self.detail, "locate"):
+                source = self.detail
             else:
                 source = None
             try:

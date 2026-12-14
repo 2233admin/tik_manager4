@@ -42,6 +42,16 @@ def capabilities(dcc):
         ("显示变换", config, "检查 Blender 的 config.ocio"),
     ):
         yield name, "已找到" if path else "未找到", str(path or hint)
+    yield "剪辑时间线", "可用", "本地 OTIO 文件读写，含直切、空段、音视频轨和图像序列"
+    if dcc.name.lower() == "blender":
+        import bpy
+        try:
+            for op in (bpy.ops.wm.otio_import, bpy.ops.wm.otio_export):
+                op.get_rna_type()
+        except (AttributeError, RuntimeError):
+            yield "剪辑场景", "未找到", "当前 Blender 缺少原生 OTIO 操作，可通过文件交换"
+        else:
+            yield "剪辑场景", "已注册", "在播放列表的 OTIO 菜单创建新场景或读取当前剪辑"
 
 
 class Capabilities(W.QDialog):

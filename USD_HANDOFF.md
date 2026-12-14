@@ -46,11 +46,17 @@ Run each script in a fresh process. The standalone tests allocate disposable pro
 | `python tests/shot_workflow_smoke.py` | Templates, scoped execution, collisions, notes, media grouping, optional USD inspection and aliases |
 | `python tests/shot_workspace_smoke.py` | Original project/task selection, real Commons menu extension, project isolation and publish jumps |
 | `python tests/shot_assembly_smoke.py` | USD camera ownership, version activation, missing inputs, digest checks and a relocated ZIP |
+| `python tests/scene_states_smoke.py` | Work-scoped import and export groups, pinning, inheritance and stale edits |
+| `python tests/studio_smoke.py` | Department permissions, history, user filters, shared mounts, version checks and work creation |
+| `python tests/editorial_smoke.py` | Native playback, review notes, OTIO SDK round trips, source trims, gaps, image sequences, markers and sound |
+| `tests/host_states_smoke.py` | Blender and hython live ingest, scene snapshot persistence, version selection and native Blender OTIO |
 | `python tests/shot_scene_smoke.py` | Real Blender and licensed hython, first versions, replacement, active camera, saved-scene export and input updates |
 | `python tests/shot_review_smoke.py` | Disposable images, both wipe directions, dissolve, difference, notes, tags, favorites, thumbnails and frame maps |
 | `python tests/shot_output_smoke.py` | A temporary cube and sound strip in Blender, actual viewport capture, audio sample checks, Cycles and multilayer EXR. Requires a graphical session, FFmpeg and FFprobe |
 
-The Windows fork workflow runs the six standalone checks. The publisher's signed release job stays on the source repository. Real DCC tests are opt-in on a workstation with the required software.
+The Windows fork workflow runs nine standalone checks. The editorial test uses `opentimelineio>=0.18,<0.19` as an independent reader and writer. The app reads and writes OTIO JSON without requiring that package in the host. FFprobe detects duration, size and embedded audio on untracked movies. The publisher's signed release job stays on the source repository.
+
+Run `blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/host_states_smoke.py` and `hython tests/host_states_smoke.py` in separate clean processes. The scripts print their scratch directories. The Blender check uses bundled Qt or `TIK_TEST_QT`. On Blender 5.3 the check also creates and re-reads a Sequencer timeline with a leading gap and a nonzero starting time. No render is submitted.
 
 For a separate native extractor/ingestor check, provide an empty `TIK_SMOKE_DIR` to three fresh processes. Set `TIK_TEST_QT` to compatible Qt bindings if necessary. Run `tests/shot_usd_smoke.py` first with `PHASE=Layout` under background Blender, then with `PHASE=Fx` under hython, then with `PHASE=Check` under background Blender. It measures a moving box at three frames. This test uses no production files.
 
