@@ -86,30 +86,28 @@ class Usd(ExtractCore):
             bpy.ops.wm.usd_export(**utils.get_usd_export_kwargs(file_path))
 
     def _extract_animation(self):
-        """Extract method for animation category"""
-        backup_ranges = utils.get_ranges()
-        utils.set_ranges([self.settings["Animation"].get("start_frame"),
-                          self.settings["Animation"].get("end_frame")])
-
-        file_path = self.resolve_output()
-        with bpy.context.temp_override(**utils.get_override_context()):
-            bpy.ops.wm.usd_export(**utils.get_usd_export_kwargs(file_path,
-                                                                animation=True))
-        utils.set_ranges(backup_ranges)
+        self._export_range("Animation")
 
     def _extract_layout(self):
-        """Extract method for fx category"""
-        self._extract_animation()
+        self._export_range("Layout")
 
     def _extract_fx(self):
-        """Extract method for fx category"""
-        # identical to animation
-        self._extract_animation()
+        self._export_range("Fx")
 
     def _extract_lighting(self):
-        """Extract method for lighting category"""
-        # identical to animation
-        self._extract_animation()
+        self._export_range("Lighting")
+
+    def _export_range(self, category):
+        settings = self.settings[category]
+        original = utils.get_ranges()
+        try:
+            utils.set_ranges([settings.get("start_frame"), settings.get("end_frame")])
+            with bpy.context.temp_override(**utils.get_override_context()):
+                kwargs = utils.get_usd_export_kwargs(self.resolve_output(), animation=True)
+                if "FINISHED" not in bpy.ops.wm.usd_export(**kwargs):
+                    raise RuntimeError("USD export cancelled")
+        finally:
+            utils.set_ranges(original)
 
     def _extract_default(self):
         """Extract for any non-specified category."""

@@ -221,6 +221,9 @@ class NewProjectDialog(EditSubprojectDialog):
         self.structure_list = list(
             self.main_object.user.commons.structures.properties.values()
         )
+        sequence = self.main_object.user.commons.structures.get_property("asset_sequence")
+        if sequence:
+            self.structure_list.append(dict(sequence, name="Asset-Sequence + USD", usd_handoff=True))
         super().__init__(main_object.project, *args, **kwargs)
         self.structure_data = None
         # self.set_after_create_cb = None

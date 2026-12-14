@@ -100,19 +100,13 @@ class Usd(ExtractCore):
     def __extract_base(self):
         """Convenience method for the shared parts of the extract methods."""
 
-        root_node = hou.node("obj")
+        root_node = hou.node("/obj")
         export_list = root_node.children()
 
         if not export_list:
             msg = "No nodes to export."
-            LOG.errror(msg)
+            LOG.error(msg)
             raise Exception(msg)
-
-        # check if the export node exists
-        geo_node = root_node.node("__tik_export_usd")
-        if geo_node:
-            # start from scratch if it exists
-            geo_node.destroy()
 
         geo_node = root_node.createNode("geo", node_name="tik_export_usd")
         # this is to delete any existing nodes in the geo node
@@ -151,56 +145,34 @@ class Usd(ExtractCore):
         return True
 
     def _extract_animation(self):
-        """Extract method for animation category"""
-        settings = self.settings.get("Animation")
-        _file_path = self.resolve_output()
-        _start_frame = settings.get_property("start_frame")
-        _end_frame = settings.get_property("end_frame")
-        step = float(1.0 / settings.get_property("sub_steps"))
-
-        geo_node, rop_sop = self.__extract_base()
-
-        rop_sop.parm("lopoutput").set(_file_path)
-        # set properties
-        rop_sop.parm("trange").set("normal")
-        rop_sop.parm("f1").deleteAllKeyframes()
-        rop_sop.parm("f2").deleteAllKeyframes()
-        rop_sop.parm("f1").set(_start_frame)
-        rop_sop.parm("f2").set(_end_frame)
-        rop_sop.parm("f3").set(step)
-
-        rop_sop.parm("execute").pressButton()
-        geo_node.destroy()
+        self._export_range("Animation")
 
     def _extract_layout(self):
-        """Extract method for fx category"""
-        settings = self.settings.get("Animation")
-        _file_path = self.resolve_output()
-        _start_frame = settings.get_property("start_frame")
-        _end_frame = settings.get_property("end_frame")
-
-        geo_node, rop_sop = self.__extract_base()
-
-        rop_sop.parm("lopoutput").set(_file_path)
-        # set properties
-        rop_sop.parm("trange").set("normal")
-        rop_sop.parm("f1").deleteAllKeyframes()
-        rop_sop.parm("f2").deleteAllKeyframes()
-        rop_sop.parm("f1").set(_start_frame)
-        rop_sop.parm("f2").set(_end_frame)
-
-        rop_sop.render()
-        geo_node.destroy()
+        self._export_range("Layout")
 
     def _extract_fx(self):
-        """Extract method for fx category"""
-        # identical to animation
-        self._extract_animation()
+        self._export_range("Fx")
 
     def _extract_lighting(self):
-        """Extract method for lighting category"""
-        # identical to layout
-        self._extract_layout()
+        self._export_range("Lighting")
+
+    def _export_range(self, category):
+        settings = self.settings[category]
+        step = 1.0 / settings.get_property("sub_steps", 1)
+        geo_node, rop = self.__extract_base()
+        try:
+            rop.parm("lopoutput").set(self.resolve_output())
+            rop.parm("trange").set("normal")
+            for parm, value in (("f1", settings.get_property("start_frame")),
+                                ("f2", settings.get_property("end_frame")),
+                                ("f3", step)):
+                rop.parm(parm).deleteAllKeyframes()
+                rop.parm(parm).set(value)
+            rop.parm("execute").pressButton()
+            if rop.errors():
+                raise RuntimeError("\n".join(rop.errors()))
+        finally:
+            geo_node.destroy()
 
     def _extract_default(self):
         """Extract method for any non-specified category"""

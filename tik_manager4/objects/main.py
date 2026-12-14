@@ -1,5 +1,6 @@
 """Main Module for the Tik Manager"""
 
+from copy import deepcopy
 import http.client
 import json
 from pathlib import Path
@@ -163,6 +164,19 @@ class Main:
                 "mode": "root",
                 "subs": [],
             }
+        # Templates belong to Commons. Never edit them or the shared extractors.
+        structure_data = deepcopy(structure_data)
+        if structure_data.pop("usd_handoff", False):
+            categories = deepcopy(self.user.commons.category_definitions.properties)
+            for name in ("Layout", "Fx"):
+                if name in categories:
+                    extracts = categories[name].setdefault("extracts", [])
+                    if "usd" not in extracts:
+                        extracts.append("usd")
+            local = settings.Settings(file_path=database_path / "category_definitions.json")
+            local.set_data(categories)
+            local.apply_settings()
+
         # override defined keys
         structure_data["name"] = project_name
         structure_data.update(kwargs)
