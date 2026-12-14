@@ -527,6 +527,9 @@ class MainUI(QtWidgets.QMainWindow):
         file_menu = self.menu_bar.addMenu("File")
         state_action = self.menu_bar.addAction("State Manager")
         state_action.triggered.connect(self.open_state_manager)
+        jump = self.menu_bar.addAction("快速定位")
+        jump.setShortcut("Ctrl+Shift+J")
+        jump.triggered.connect(self.quick_jump)
         # build extensions before window and help menus
         self.build_extensions()
         window_menu = self.menu_bar.addMenu("UI Elements")
@@ -1085,11 +1088,29 @@ class MainUI(QtWidgets.QMainWindow):
         dialog = UpdateDialog(release_object, parent=self)
         dialog.show()
 
+    def quick_jump(self):
+        from tik_manager4.ui.dialog.shot_states import TaskFinder
+        finder = TaskFinder(self.tik.project, self)
+        if finder.exec_():
+            self.jump_to_task(*finder.result_ids())
+
+    def jump_to_task(self, sub_id, task_id, category=None):
+        if not self.subprojects_mcv.sub_view.select_by_id(sub_id):
+            return False
+        if not self.tasks_mcv.task_view.select_by_id(task_id):
+            return False
+        task = self.tasks_mcv.task_view.get_selected_item().task
+        if category in task.categories:
+            self.categories_mcv.set_category_by_index(list(task.categories).index(category))
+        return task.id == task_id
+
     def open_state_manager(self):
         from tik_manager4.ui.dialog.shot_states import StateManager
         dialog = StateManager(self.tik.project, self)
         dialog.exec_()
         self.refresh_project()
+        if dialog.jump:
+            self.jump_to_task(*dialog.jump)
 
     def refresh_project(self):
         """Refresh the project ui."""

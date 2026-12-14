@@ -115,17 +115,47 @@ class ShotStates:
             raise ValueError("请选择已入库的 Tik 工作版本")
         return work, version, source
 
+    @staticmethod
+    def snapshots(work):
+        work.publish.scan_publish_versions()
+        return sorted((p for p in work.publish.versions if p.version > 0 and p.get_element_path("snapshot")),
+                      key=lambda p: p.version, reverse=True)
+
     def plan(self, row):
         work, version, source = self.resolve(row)
         if row["action"] == "Publish":
             return work, version, source
-        work.publish.scan_publish_versions()
-        pubs = sorted(work.publish.versions, key=lambda x: x.version, reverse=True)
-        for pub in pubs:
-            item = pub.get_element_path("snapshot", relative=False)
-            if item:
-                return work, pub.version, self.path(item)
-        raise ValueError("等待上游快照发布")
+        pubs = self.snapshots(work)
+        policy = row.get("policy", "latest")
+        if policy == "promoted":
+            pubs = [p for p in pubs if p.is_promoted()]
+        elif policy != "latest":
+            pubs = [p for p in pubs if p.version == policy]
+        if not pubs:
+            raise ValueError("等待上游快照发布" if policy == "latest" else "指定发布版不存在")
+        pub = pubs[0]
+        return work, pub.version, self.path(pub.get_element_path("snapshot", relative=False))
+
+    def preflight(self, only=None):
+        """Read-only checks. A preceding publish can supply a missing latest input."""
+        self.check()
+        pending, errors = set(), []
+        for i, row in enumerate(self.rows):
+            if not row["enabled"] or (only is not None and i != only):
+                continue
+            try:
+                _, _, source = self.resolve(row)
+                if row["action"] == "Publish":
+                    pending.add(source.parent)
+                else:
+                    if row.get("policy", "latest") == "latest" and source.parent in pending:
+                        continue
+                    _, _, item = self.plan(row)
+                    if not item.is_file():
+                        raise FileNotFoundError(item)
+            except (OSError, ValueError) as exc:
+                errors.append(f"{i + 1} · {exc}")
+        return errors
 
     def status(self, row):
         try:
@@ -140,9 +170,11 @@ class ShotStates:
         except (ValueError, OSError) as exc:
             return str(exc)
 
-    def run(self):
+    def run(self, only=None):
         self.check()
-        for row in self.rows:
+        for index, row in enumerate(self.rows):
+            if only is not None and index != only:
+                continue
             self.check()
             if not row["enabled"]:
                 continue

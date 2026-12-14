@@ -49,7 +49,30 @@ with TemporaryDirectory() as temp:
     assert pinned.read_text() == "#usda 1.0\n"
     view = StateManager(tik.project)
     assert view.table.rowCount() == 3
+    from tik_manager4.ui.dialog.shot_states import TaskFinder, Products
+    finder = TaskFinder(tik.project)
+    finder.search.setText("SQ01 010")
+    assert finder.result_ids()[1] == task.id
+    products = Products(task, view)
+    assert len(products.paths) == 2
+    products.filter_items("v001 Camera")
+    assert "v001" in products.current().name
+    products.filter_items("not-present")
+    assert not products.current()
+    row = manager.rows[1]
+    row["policy"] = 1
+    manager.run(only=1)
+    assert manager.path(row["output"]) == pinned
+    row["policy"] = "promoted"
+    assert manager.preflight(1)
+    work, _, _ = manager.resolve(row)
+    manager.snapshots(work)[0].promote()
+    assert not manager.preflight(1)
+    manager.run(only=1)
+    assert row["version"] == 2
+    assert len(list(manager.root.rglob("*.tpub"))) == 2
     second.rename(second.with_suffix(".missing"))
+    assert manager.preflight()
     try:
         manager.run()
         raise AssertionError("missing source accepted")
