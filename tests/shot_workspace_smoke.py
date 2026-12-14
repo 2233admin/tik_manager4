@@ -84,9 +84,13 @@ with TemporaryDirectory() as temp:
     assert not tabs.detail.current()
     tabs.detail.department.setCurrentIndex(0)
     tabs.detail.latest.setChecked(True)
+    panel_type = type(tabs.panel)
     with patch.object(main.versions_mcv, "on_import") as action:
         next(a for a in menus["File"].menu().actions() if "Import Item" in a.text()).trigger()
         action.assert_called_once()
+    app.processEvents()
+    assert main.browser_layout.count() == 1 and main.native_browser.isVisible()
+    assert not any(p.isVisible() for p in main.findChildren(panel_type))
     assert main.versions_mcv.get_selected_element_type() == "snapshot"
     assert main.categories_mcv.mode == 1 and main.versions_mcv.get_selected_version_number() == 1
     main.set_last_state()

@@ -43,6 +43,7 @@ class Workspace(W.QTabBar):
         self.clear_detail()
         if self.panel:
             self.panel.hide()
+            self.host.browser_layout.removeWidget(self.panel)
             self.panel.deleteLater()
             self.panel = None
         self.host.native_browser.show()
@@ -65,6 +66,9 @@ class Workspace(W.QTabBar):
                 self.host.native_browser.hide()
                 self.host.splitter.widget(3).hide()
                 self.host.work_buttons_frame.hide()
+                # QDialog.hide() in Qt 6.8/6.9 leaves an implicit show queued when
+                # embedded. A fast version jump would show the retired panel again.
+                W.QWidget.setVisible(panel, False)
                 self.host.browser_layout.addWidget(panel, 1)
                 self.panel = panel
                 width = sum(self._sizes)
