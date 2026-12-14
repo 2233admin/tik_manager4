@@ -15,12 +15,18 @@ TIMECODES = "tik_cut_timecodes"
 
 
 def _media_key(path, root):
-    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
+    return (
+        path.relative_to(root).as_posix()
+        if path.is_relative_to(root)
+        else path.as_posix()
+    )
 
 
 def _relative_sources(scene, root):
-    """Only edit newly imported strips in a saved project, never another scene's audio."""
-    if not bpy.data.filepath or not Path(bpy.data.filepath).resolve().is_relative_to(root):
+    """Relink only newly imported strips in the saved project."""
+    if not bpy.data.filepath or not Path(bpy.data.filepath).resolve().is_relative_to(
+        root
+    ):
         return
     for strip in scene.sequence_editor.strips:
         owner, field = strip, "filepath"
@@ -35,7 +41,9 @@ def _relative_sources(scene, root):
         source = Path(bpy.path.abspath(getattr(owner, field))).resolve()
         if source.is_relative_to(root):
             relative = bpy.path.relpath(str(source))
-            setattr(owner, field, relative + os.sep if field == "directory" else relative)
+            setattr(
+                owner, field, relative + os.sep if field == "directory" else relative
+            )
 
 
 def _call(operator, scene, **kwargs):
@@ -70,7 +78,9 @@ def _image_cuts(item, root):
         meta.pop("frames", None)
         meta.pop("occurrence", None)
         if "history" in meta:
-            meta["history"] = [note for note in meta["history"] if note["frame"] == frame]
+            meta["history"] = [
+                note for note in meta["history"] if note["frame"] == frame
+            ]
         image = ed.clip(path.name, still, duration, src.fps, meta=meta)
         image["enabled"] = item.get("enabled", True)
         yield image
@@ -81,7 +91,9 @@ def _image_tracks(timeline, root):
     tracks = []
     for track in stack["children"]:
         if track["kind"] == "Video":
-            clips = [entry for item in track["children"] for entry in _image_cuts(item, root)]
+            clips = [
+                entry for item in track["children"] for entry in _image_cuts(item, root)
+            ]
             track = dict(track, children=clips)
         tracks.append(track)
     return dict(timeline, tracks=dict(stack, children=tracks))
@@ -134,7 +146,9 @@ def to_sequencer(timeline, root):
         window.scene = scene
         with TemporaryDirectory(prefix="tik-cut-") as folder:
             path = ed.write(timeline, Path(folder) / "cut.otio", root, absolute=True)
-            _call(bpy.ops.wm.otio_import, scene, filepath=str(path), relative_path=False)
+            _call(
+                bpy.ops.wm.otio_import, scene, filepath=str(path), relative_path=False
+            )
         if not list(scene.sequence_editor.strips):
             raise ValueError("Blender 没有读到可用片段")
         _relative_sources(scene, root)
@@ -176,7 +190,11 @@ def from_sequencer(root):
             origin = origins.get(track["kind"] + "/" + key)
             if origin and origin["value"] and src.origin == 0:
                 start = ed.whole(ed.units(origin, src.fps))
-                ed.reference(item)["available_range"] = ed.span(start, src.capacity, src.fps)
-                item["source_range"] = ed.span(start + src.offset, src.duration, src.fps)
+                ed.reference(item)["available_range"] = ed.span(
+                    start, src.capacity, src.fps
+                )
+                item["source_range"] = ed.span(
+                    start + src.offset, src.duration, src.fps
+                )
     ed.validate(timeline)
     return timeline

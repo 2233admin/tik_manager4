@@ -65,7 +65,9 @@ def ingestors(dcc, path, reference=False):
     }
 
 
-def ingest_file(dcc, path, category, metadata, namespace, element=None, reference=False):
+def ingest_file(
+    dcc, path, category, metadata, namespace, element=None, reference=False
+):
     """Use the current host registry, including compatible Commons extensions."""
     if not path.is_file():
         raise FileNotFoundError(path)
@@ -117,7 +119,10 @@ class SceneStates(ShotStates):
         self._order()
 
     def _file(self, number):
-        path = f"scene_states/{int(self.task.id)}/{int(self.work.id)}/v{int(number):03d}.json"
+        path = (
+            f"scene_states/{int(self.task.id)}/{int(self.work.id)}/"
+            f"v{int(number):03d}.json"
+        )
         return ProjectFile(self.project, path, {"schema": SCHEMA, "rows": []})
 
     @property
@@ -152,7 +157,12 @@ class SceneStates(ShotStates):
             seen.add(uid)
             key = row.get("folder", "")
             groups[row["action"] == "Input"].setdefault(key, []).append(row)
-        self.rows[:] = [r for section in groups.values() for group in section.values() for r in group]
+        self.rows[:] = [
+            r
+            for section in groups.values()
+            for group in section.values()
+            for r in group
+        ]
 
     def _read(self, data, rebase=False):
         if (
@@ -236,9 +246,12 @@ class SceneStates(ShotStates):
             rows = self._read(json.loads(snapshot), rebase=True)
         else:
             versions = sorted(
-                (v.version for v in self.work.versions if v.version < self.version), reverse=True
+                (v.version for v in self.work.versions if v.version < self.version),
+                reverse=True,
             )
-            previous = next((d for n in versions if (d := self._file(n)).original is not None), None)
+            previous = next(
+                (d for n in versions if (d := self._file(n)).original is not None), None
+            )
             if not previous:
                 raise ValueError("没有可继承的先前版本")
             rows = self._read(previous.data, rebase=True)
@@ -253,11 +266,22 @@ class SceneStates(ShotStates):
                 continue
             origin = work.get_version(version.get_property("work_version"))
             if origin is not None:
-                yield work.get_abs_project_path(origin.scene_path), version.version, element["type"], path
+                yield (
+                    work.get_abs_project_path(origin.scene_path),
+                    version.version,
+                    element["type"],
+                    path,
+                )
 
     def add_input(self, product, policy=None):
         source, version, element, _ = product
-        self.queue(source, "Input", self.work.category, element, version if policy is None else policy)
+        self.queue(
+            source,
+            "Input",
+            self.work.category,
+            element,
+            version if policy is None else policy,
+        )
 
     def edit(self, indices, operation, value=None):
         self.check()
@@ -275,22 +299,25 @@ class SceneStates(ShotStates):
                 return row["action"] == "Input", row.get("folder", "")
 
             current = group(first)
-            if not current[1] or selected != [i for i in range(len(updated)) if group(i) == current]:
+            if not current[1] or selected != [
+                i for i in range(len(updated)) if group(i) == current
+            ]:
                 raise ValueError("请选择完整分组")
             adjacent = first - 1 if value < 0 else last + 1
             if not 0 <= adjacent < len(updated) or group(adjacent)[0] != current[0]:
                 return
             other = [i for i in range(len(updated)) if group(i) == group(adjacent)]
             a, b = sorted((selected, other))
-            updated[a[0] : b[-1] + 1] = [updated[i] for i in b + a]
+            start, stop = a[0], b[-1] + 1
+            updated[start:stop] = [updated[i] for i in b + a]
         elif operation == "move":
             i = selected[0]
             j = i + value
             if len(selected) != 1 or not 0 <= j < len(updated):
                 return
-            if (updated[j]["action"] == "Input") != (updated[i]["action"] == "Input") or updated[j].get(
-                "folder", ""
-            ) != updated[i].get("folder", ""):
+            if (updated[j]["action"] == "Input") != (
+                updated[i]["action"] == "Input"
+            ) or updated[j].get("folder", "") != updated[i].get("folder", ""):
                 raise ValueError("只能在同一个分组内移动")
             updated.insert(j, updated.pop(i))
         elif operation == "delete":
@@ -306,7 +333,9 @@ class SceneStates(ShotStates):
                     self.plan(row)
                 elif operation in ("label", "folder", "comment"):
                     row[operation] = (
-                        title(value, 4000 if operation == "comment" else 100) if value.strip() else ""
+                        title(value, 4000 if operation == "comment" else 100)
+                        if value.strip()
+                        else ""
                     )
                 else:
                     raise ValueError("不支持此操作")
@@ -315,7 +344,12 @@ class SceneStates(ShotStates):
 
     def preview(self, only=None):
         for i, src, dst, state, error in super().preview(only):
-            if not error and self.rows[i]["action"] != "Input" and self.active and self.dcc.is_modified():
+            if (
+                not error
+                and self.rows[i]["action"] != "Input"
+                and self.active
+                and self.dcc.is_modified()
+            ):
                 state, error = "需保存", "宿主场景有未保存的修改，请先保存工作版本"
             yield i, src, dst, state, error
 

@@ -29,10 +29,11 @@ class UsdInspector(W.QDialog):
                 else f"{got:g}"
             )
             values.append(f"{label}  {value}（{result}）")
+        meters = data["meters"]
         values.extend(
             [
                 f"向上轴  {data['axis'] or '未写入'}",
-                f"米 / 单位  {data['meters'] if data['meters'] is not None else '未写入'}",
+                f"米 / 单位  {meters if meters is not None else '未写入'}",
                 "默认图元  " + (data["default_prim"] or "未指定"),
             ]
         )
@@ -55,7 +56,9 @@ class UsdInspector(W.QDialog):
                 name += "  ·  Payload"
             if not active:
                 name += "  ·  未激活"
-            node = W.QTreeWidgetItem(self.nodes.get(parent_path, self.tree), [name, kind, key])
+            node = W.QTreeWidgetItem(
+                self.nodes.get(parent_path, self.tree), [name, kind, key]
+            )
             node.setToolTip(2, key)
             self.nodes[key] = node
         self.tree.expandToDepth(1)
@@ -101,8 +104,12 @@ class UsdInspector(W.QDialog):
             if words and path in visible:
                 item.setExpanded(True)
         self.tree.setCurrentItem(matches[0] if matches else None)
-        breakdown = "    ".join(f"{k} × {v}" for k, v in sorted(self.report["types"].items()))
-        self.count.setText(f"匹配 {len(matches)} / {len(self.nodes)}    ·    {breakdown}")
+        breakdown = "    ".join(
+            f"{k} × {v}" for k, v in sorted(self.report["types"].items())
+        )
+        self.count.setText(
+            f"匹配 {len(matches)} / {len(self.nodes)}    ·    {breakdown}"
+        )
         self.count.setWordWrap(True)
 
     def copy(self):

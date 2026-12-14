@@ -5,17 +5,25 @@ from pathlib import Path
 from uuid import uuid4
 
 from tik_manager4.ui.Qt import QtCore, QtGui, QtWidgets as W
-from tik_manager4.ui.dialog.shot_media import MOVIES, STILLS, SEQUENCE, MediaView, product
+from tik_manager4.ui.dialog.shot_media import (
+    MOVIES,
+    STILLS,
+    SEQUENCE,
+    MediaView,
+    product,
+)
 from tik_manager4.ui.dialog.shot_options import button
 
 
 def representative(record):
     """Use the middle frame of a sequence for thumbnails."""
-    return record[sorted(record)[len(record) // 2]] if isinstance(record, dict) else record
+    return (
+        record[sorted(record)[len(record) // 2]] if isinstance(record, dict) else record
+    )
 
 
 def references(paths):
-    """Group only the selected files. Do not scan directories supplied by another program."""
+    """Group selected files without scanning external directories."""
     groups = {}
     result = []
     for path in dict.fromkeys(paths):
@@ -32,7 +40,9 @@ def references(paths):
             path = representative(record)
             result.append(("参考", path.name, path))
         else:
-            result.append(("参考", f"{key.name}  [{min(record)}–{max(record)}]", record))
+            result.append(
+                ("参考", f"{key.name}  [{min(record)}–{max(record)}]", record)
+            )
     return result
 
 
@@ -42,7 +52,11 @@ class ReviewShelf(W.QDialog):
     def __init__(self, panel):
         super().__init__(panel)
         self.panel, self.manager, self.reference = panel, panel.manager, panel.reference
-        self.file = Path(self.manager.project.database_path) / "review_shelf" / f"{panel.task.id}.json"
+        self.file = (
+            Path(self.manager.project.database_path)
+            / "review_shelf"
+            / f"{panel.task.id}.json"
+        )
         self.original = self.file.read_bytes() if self.file.is_file() else None
         self.notes = json.loads(self.original) if self.original else {}
         if not isinstance(self.notes, dict):
@@ -137,7 +151,11 @@ class ReviewShelf(W.QDialog):
         i = len(self.entries)
         self.entries.append(entry)
         path = representative(record)
-        local = path.relative_to(self.manager.root) if path.is_relative_to(self.manager.root) else path
+        local = (
+            path.relative_to(self.manager.root)
+            if path.is_relative_to(self.manager.root)
+            else path
+        )
         self.keys.append(local.as_posix())
         ext = path.suffix.lower()
         self.types.append(1 if ext in MOVIES else 2 if isinstance(record, dict) else 3)
@@ -177,7 +195,11 @@ class ReviewShelf(W.QDialog):
             ).casefold()
             ok = all(word in text for word in words)
             if kind:
-                ok = ok and (self.keys[i].lower().endswith(".exr") if kind == 4 else self.types[i] == kind)
+                ok = ok and (
+                    self.keys[i].lower().endswith(".exr")
+                    if kind == 4
+                    else self.types[i] == kind
+                )
             if self.starred.isChecked():
                 ok = ok and note.get("favorite", False)
             self.grid.item(i).setHidden(not ok)
@@ -200,7 +222,9 @@ class ReviewShelf(W.QDialog):
         self.star.setText("取消收藏" if note.get("favorite") else "收藏")
         tags = "  ".join("#" + tag for tag in note.get("tags", []))
         self.info.setText(
-            str(representative(self.entries[i][2])) + "\n" + (tags or "双击设为 B，收藏后保留参考路径。")
+            str(representative(self.entries[i][2]))
+            + "\n"
+            + (tags or "双击设为 B，收藏后保留参考路径。")
         )
 
     def change(self, **values):
@@ -209,7 +233,9 @@ class ReviewShelf(W.QDialog):
             return
         try:
             self.manager.check_project()
-            if (self.file.read_bytes() if self.file.exists() else None) != self.original:
+            if (
+                self.file.read_bytes() if self.file.exists() else None
+            ) != self.original:
                 raise ValueError("收藏已在其他窗口修改，请重新打开素材库")
             key = self.keys[i]
             updated = dict(self.notes)
@@ -221,7 +247,9 @@ class ReviewShelf(W.QDialog):
                 paths = record.values() if isinstance(record, dict) else [record]
                 updated[key]["references"] = [
                     (
-                        p.relative_to(self.manager.root) if p.is_relative_to(self.manager.root) else p
+                        p.relative_to(self.manager.root)
+                        if p.is_relative_to(self.manager.root)
+                        else p
                     ).as_posix()
                     for p in paths
                 ]
@@ -250,7 +278,11 @@ class ReviewShelf(W.QDialog):
             return
         old = self.notes.get(self.keys[i], {}).get("tags", [])
         value, ok = W.QInputDialog.getText(
-            self, "镜头素材标签", "空格分隔，标签仅写入 Tik 项目记录", W.QLineEdit.Normal, " ".join(old)
+            self,
+            "镜头素材标签",
+            "空格分隔，标签仅写入 Tik 项目记录",
+            W.QLineEdit.Normal,
+            " ".join(old),
         )
         if ok:
             self.change(tags=list(dict.fromkeys(value.replace("#", " ").split())))
@@ -272,7 +304,9 @@ class ReviewShelf(W.QDialog):
             panel.change_span()
             if previous in panel.span:
                 panel.slider.setValue(panel.span.index(previous))
-        elif isinstance(record, dict) and panel.span[panel.slider.value()] not in record:
+        elif (
+            isinstance(record, dict) and panel.span[panel.slider.value()] not in record
+        ):
             panel.expression.setText(",".join(map(str, sorted(record))))
             panel.change_span()
         panel.seek()
@@ -321,7 +355,13 @@ class ReviewShelf(W.QDialog):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        self.add_paths([Path(url.toLocalFile()) for url in event.mimeData().urls() if url.isLocalFile()])
+        self.add_paths(
+            [
+                Path(url.toLocalFile())
+                for url in event.mimeData().urls()
+                if url.isLocalFile()
+            ]
+        )
         event.acceptProposedAction()
 
     def decode_next(self):
@@ -333,11 +373,15 @@ class ReviewShelf(W.QDialog):
                 image = QtGui.QPixmap(self.grid.iconSize())
                 image.fill(self.palette().base().color())
                 small = self.thumb.pixmap.scaled(
-                    image.size(), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+                    image.size(),
+                    QtCore.Qt.KeepAspectRatio,
+                    QtCore.Qt.SmoothTransformation,
                 )
                 painter = QtGui.QPainter(image)
                 painter.drawPixmap(
-                    (image.width() - small.width()) // 2, (image.height() - small.height()) // 2, small
+                    (image.width() - small.width()) // 2,
+                    (image.height() - small.height()) // 2,
+                    small,
                 )
                 painter.end()
                 item.setIcon(QtGui.QIcon(image))

@@ -23,7 +23,8 @@ def task_summary(task):
     spec = shot_spec(task)
     width = " × ".join(map(str, spec["resolution"] or [])) or "未指定分辨率"
     return (
-        f"{spec['start_frame']} – {spec['end_frame']}    ·    {spec['fps']} fps    ·    "
+        f"{spec['start_frame']} – {spec['end_frame']}    ·    "
+        f"{spec['fps']} fps    ·    "
         f"{width}    ·    前后预留 {spec['pre_handle']} / {spec['post_handle']}"
     )
 
@@ -65,11 +66,16 @@ class ShotSettings(W.QDialog):
         try:
             if self.task.is_modified():
                 raise ValueError("镜头记录已变更，请刷新后重试")
-            values = {k: (float(w.text()) if k == "fps" else int(w.text())) for k, w in self.fields.items()}
+            values = {
+                k: (float(w.text()) if k == "fps" else int(w.text()))
+                for k, w in self.fields.items()
+            }
             values["resolution"] = [values.pop("width"), values.pop("height")]
             check_spec(values)
             overrides = dict(self.task.get_property("metadata_overrides") or {})
-            overrides.update({k: v for k, v in values.items() if self.initial.get(k) != v})
+            overrides.update(
+                {k: v for k, v in values.items() if self.initial.get(k) != v}
+            )
             code, message = self.task.edit(metadata_overrides=overrides)
             if code != 1:
                 raise RuntimeError(message)
@@ -124,12 +130,16 @@ class SceneBuilder(W.QDialog):
         self.items.blockSignals(True)
         self.items.clear()
         accepted = USD | ({".abc"} if self.host.currentData() == ".blend" else set())
-        for row, path in received_inputs(self.manager, self.task, self.category.currentText()):
+        for row, path in received_inputs(
+            self.manager, self.task, self.category.currentText()
+        ):
             if path.suffix.lower() not in accepted:
                 continue
             status = input_status(self.manager, self.task, row)
             title = (
-                f"组装 v{row['version']:03d} · {path.name}" if row["action"] == "Assembly" else path.name
+                f"组装 v{row['version']:03d} · {path.name}"
+                if row["action"] == "Assembly"
+                else path.name
             )
             entry = W.QListWidgetItem(title + "    ·    " + status)
             entry.setData(QtCore.Qt.UserRole, str(path))
@@ -159,13 +169,18 @@ class SceneBuilder(W.QDialog):
     def preview(self, *_):
         try:
             path, spec, sources = build_plan(*self.arguments(), verify=False)
-            a, b = spec["start_frame"] - spec["pre_handle"], spec["end_frame"] + spec["post_handle"]
+            a, b = (
+                spec["start_frame"] - spec["pre_handle"],
+                spec["end_frame"] + spec["post_handle"],
+            )
             detail = (
                 "每份输入一个集合，单相机自动启用。"
                 if path.suffix == ".blend"
                 else f"USD 子层 → 渲染设置 → /stage/OUT_{self.task.name}"
             )
-            self.summary.setPlainText(f"{path}\nF{a}–{b}（含预留）    ·    {len(sources)} 份输入\n{detail}")
+            self.summary.setPlainText(
+                f"{path}\nF{a}–{b}（含预留）    ·    {len(sources)} 份输入\n{detail}"
+            )
             self.create.setEnabled(True)
         except Exception as exc:
             self.summary.setPlainText(str(exc))
@@ -173,7 +188,9 @@ class SceneBuilder(W.QDialog):
 
     def submit(self):
         try:
-            self.target, _ = build_scene(*self.arguments(), runner=lambda *args: run_process(self, *args))
+            self.target, _ = build_scene(
+                *self.arguments(), runner=lambda *args: run_process(self, *args)
+            )
         except Exception as exc:
             self.summary.setPlainText(str(exc))
             return
@@ -199,7 +216,9 @@ class ScenePanel(W.QDialog):
         layout = W.QVBoxLayout(self)
         layout.addWidget(W.QLabel(task_summary(self.scene.task)))
         self.checks = W.QTableWidget(0, 4)
-        self.checks.setHorizontalHeaderLabels(["镜头参数", "Tik 设定", "工程实际值", "结果"])
+        self.checks.setHorizontalHeaderLabels(
+            ["镜头参数", "Tik 设定", "工程实际值", "结果"]
+        )
         self.checks.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.checks.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
         self.checks.setMaximumHeight(155)
@@ -209,8 +228,14 @@ class ScenePanel(W.QDialog):
         self.details.setPlaceholderText("仅读取已保存版本。请使用可信工程。")
         layout.addWidget(self.details)
         form = W.QFormLayout()
-        self.exports, self.first, self.last = W.QComboBox(), W.QLineEdit(), W.QLineEdit()
-        self.exports.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.exports, self.first, self.last = (
+            W.QComboBox(),
+            W.QLineEdit(),
+            W.QLineEdit(),
+        )
+        self.exports.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.exports.setMinimumWidth(250)
         self.first.setMaximumWidth(70)
         self.last.setMaximumWidth(70)
@@ -220,7 +245,13 @@ class ScenePanel(W.QDialog):
         self.queue_button.setEnabled(False)
         self.queue_button.clicked.connect(self.queue_export)
         row = W.QHBoxLayout()
-        for w in (self.exports, W.QLabel("起止帧"), self.first, self.last, self.queue_button):
+        for w in (
+            self.exports,
+            W.QLabel("起止帧"),
+            self.first,
+            self.last,
+            self.queue_button,
+        ):
             row.addWidget(w)
         form.addRow("导出相机、几何集合或 Solaris 节点", row)
         self.sources, self.bindings = W.QComboBox(), W.QComboBox()
@@ -248,7 +279,12 @@ class ScenePanel(W.QDialog):
             if self.exports.currentIndex() < 0:
                 raise ValueError("请先选择要导出的对象")
             kind, key = self.exports.currentData()
-            spec = dict(kind=kind, key=key, start=int(self.first.text()), end=int(self.last.text()))
+            spec = dict(
+                kind=kind,
+                key=key,
+                start=int(self.first.text()),
+                end=int(self.last.text()),
+            )
             manager = self.scene.manager
             if self.export_index is None:
                 manager.queue(self.scene.path, "Publish", export=spec)
@@ -294,7 +330,8 @@ class ScenePanel(W.QDialog):
                     (
                         i
                         for i in range(self.exports.count())
-                        if self.exports.itemData(i) == [previous["kind"], previous["key"]]
+                        if self.exports.itemData(i)
+                        == [previous["kind"], previous["key"]]
                     ),
                     -1,
                 )
@@ -325,11 +362,14 @@ class ScenePanel(W.QDialog):
         self.checks.setRowCount(3)
         for i, values in enumerate(compare_spec(shot_spec(self.scene.task), report)):
             for j, value in enumerate(values):
-                self.checks.setItem(i, j, W.QTableWidgetItem("—" if value is None else str(value)))
+                self.checks.setItem(
+                    i, j, W.QTableWidgetItem("—" if value is None else str(value))
+                )
         lines = []
         if "objects" in report:
             lines.append(
-                f"相机 {report['camera']}   ·   {report['objects']} 个物体   ·   分辨率比例 {report['percentage']}%"
+                f"相机 {report['camera']}   ·   {report['objects']} 个物体   ·   "
+                f"分辨率比例 {report['percentage']}%"
             )
         if "prims" in report:
             lines.append(str(report["prims"]))
@@ -359,7 +399,10 @@ class ScenePanel(W.QDialog):
         binding = self.bindings.currentData()
         data = self.sources.currentData()
         self.apply_button.setEnabled(False)
-        if data and input_status(self.scene.manager, self.scene.task, data[0]) != "已完成":
+        if (
+            data
+            and input_status(self.scene.manager, self.scene.task, data[0]) != "已完成"
+        ):
             self.status.setText("文件或版本有变化，请先在队列更新接收步骤。")
             return
         if not data or not binding:
@@ -369,12 +412,15 @@ class ScenePanel(W.QDialog):
         if (old and Path(old).resolve() == Path(data[1]).resolve()) or (
             not old
             and any(
-                Path(ref["path"]).resolve() == Path(data[1]).resolve() for ref in self.scene.report["refs"]
+                Path(ref["path"]).resolve() == Path(data[1]).resolve()
+                for ref in self.scene.report["refs"]
             )
         ):
             self.status.setText("场景已引用此版本")
             return
-        self.status.setText(f"{old or '新增'}  →  {data[1]}\n将另存 {self.scene.next_path().name}")
+        self.status.setText(
+            f"{old or '新增'}  →  {data[1]}\n将另存 {self.scene.next_path().name}"
+        )
         self.apply_button.setEnabled(True)
 
     def apply(self):
@@ -408,9 +454,11 @@ def run_process(parent, command, env, timeout, log):
     proc.setProcessChannelMode(QtCore.QProcess.MergedChannels)
     proc.setStandardOutputFile(str(log))
     tool = Path(command[0]).stem
-    label = {"ffmpeg": "正在编码 MP4", "ffprobe": "正在验证 MP4", "husk": "正在本机渲染 Karma"}.get(
-        tool.lower(), f"{tool} · 正在读取工程"
-    )
+    label = {
+        "ffmpeg": "正在编码 MP4",
+        "ffprobe": "正在验证 MP4",
+        "husk": "正在本机渲染 Karma",
+    }.get(tool.lower(), f"{tool} · 正在读取工程")
     request = {}
     if timeout is None and env.get("TIK_SHOT_REQUEST"):
         request = json.loads(Path(env["TIK_SHOT_REQUEST"]).read_text(encoding="utf-8"))
@@ -452,10 +500,14 @@ def run_process(parent, command, env, timeout, log):
                         offset += data.rfind(b"\n") + 1
                 except OSError:
                     continue
-                events = re.findall(rb"TIK_(FRAME|DONE) (\d+) (\d+) (-?\d+)[\r\n]", data)
+                events = re.findall(
+                    rb"TIK_(FRAME|DONE) (\d+) (\d+) (-?\d+)[\r\n]", data
+                )
                 if events:
                     kind, i, total, frame = events[-1]
-                    progress.update_frame(int(i), int(total), int(frame), kind == b"DONE")
+                    progress.update_frame(
+                        int(i), int(total), int(frame), kind == b"DONE"
+                    )
         return proc.exitCode()
     finally:
         if proc.state() != QtCore.QProcess.NotRunning:

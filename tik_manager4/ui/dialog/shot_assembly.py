@@ -22,7 +22,9 @@ class AssemblyView(W.QWidget):
         self.copy = button("复制编号路径", lambda: self.run(self.copy_path))
         self.pack = button("打包依赖…", lambda: self.run(self.package))
         self.table = W.QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["工种", "工作", "类型", "发布版", "用法", "与所选组装相比"])
+        self.table.setHorizontalHeaderLabels(
+            ["工种", "工作", "类型", "发布版", "用法", "与所选组装相比"]
+        )
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.verticalHeader().hide()
@@ -58,7 +60,9 @@ class AssemblyView(W.QWidget):
         layout.addWidget(self.table, 3)
         layout.addWidget(self.summary)
         layout.addWidget(self.dependencies, 2)
-        parent.line(layout, self.note, ("检查依赖", lambda: self.run(self.check)), self.publish)
+        parent.line(
+            layout, self.note, ("检查依赖", lambda: self.run(self.check)), self.publish
+        )
         self.versions.currentIndexChanged.connect(lambda *_: self.run(self.load))
         self.run(self.refresh)
 
@@ -72,7 +76,9 @@ class AssemblyView(W.QWidget):
 
     def refresh(self, selected=None):
         self.active = self.assembly.current()
-        self.current.setText(f"当前 v{self.active:03d}" if self.active else "未指定当前版")
+        self.current.setText(
+            f"当前 v{self.active:03d}" if self.active else "未指定当前版"
+        )
         self.catalog = self.assembly.catalog()
         self.versions.blockSignals(True)
         self.versions.clear()
@@ -80,7 +86,9 @@ class AssemblyView(W.QWidget):
             self.versions.addItem(f"v{v:03d}", v)
         if not self.versions.count():
             self.versions.addItem("新组装", None)
-        self.versions.setCurrentIndex(max(0, self.versions.findData(selected or self.active)))
+        self.versions.setCurrentIndex(
+            max(0, self.versions.findData(selected or self.active))
+        )
         self.versions.blockSignals(False)
         self.load()
 
@@ -105,7 +113,9 @@ class AssemblyView(W.QWidget):
             for item in entries:
                 label = f"v{item['version']:03d}" + (" ★" if item["promoted"] else "")
                 versions.addItem(label, item["version"])
-                versions.setItemData(versions.count() - 1, item["path"], QtCore.Qt.ToolTipRole)
+                versions.setItemData(
+                    versions.count() - 1, item["path"], QtCore.Qt.ToolTipRole
+                )
             for value, title in MODES.items():
                 mode.addItem(title, value)
             if old:
@@ -121,7 +131,9 @@ class AssemblyView(W.QWidget):
             versions.currentIndexChanged.connect(self.changed)
             mode.currentIndexChanged.connect(self.changed)
         self.missing = set(chosen) - self.catalog.keys()
-        self.saved_picks = [(s["key"], s["version"], s["mode"]) for s in chosen.values()]
+        self.saved_picks = [
+            (s["key"], s["version"], s["mode"]) for s in chosen.values()
+        ]
         self.changed()
         if version and not self.missing:
             data = self.saved
@@ -177,7 +189,9 @@ class AssemblyView(W.QWidget):
     def files(self, plan):
         self.dependencies.clear()
         for path, sha in plan["dependencies"].items():
-            item = W.QTreeWidgetItem(self.dependencies, [path.split("/")[-1], sha[:16], path])
+            item = W.QTreeWidgetItem(
+                self.dependencies, [path.split("/")[-1], sha[:16], path]
+            )
             item.setToolTip(1, sha)
             item.setToolTip(2, path)
 
@@ -187,7 +201,8 @@ class AssemblyView(W.QWidget):
         self.plan = self.assembly.plan(self.picks())
         self.files(self.plan)
         self.summary.setText(
-            f"检查通过    {len(self.plan['dependencies'])} 个依赖    {self.plan['camera_count']} 台相机    "
+            f"检查通过    {len(self.plan['dependencies'])} 个依赖    "
+            f"{self.plan['camera_count']} 台相机    "
             f"{self.plan['axis']} 向上    {self.plan['meters']:g} 米 / 单位"
         )
         self.publish.setEnabled(True)
@@ -196,10 +211,14 @@ class AssemblyView(W.QWidget):
         if not self.plan:
             raise ValueError("请先检查依赖")
         if set(self.assembly.versions()) != {
-            self.versions.itemData(i) for i in range(self.versions.count()) if self.versions.itemData(i)
+            self.versions.itemData(i)
+            for i in range(self.versions.count())
+            if self.versions.itemData(i)
         }:
             raise RuntimeError("已有新组装，请刷新后再保存")
-        result = self.assembly.publish(self.picks(), self.note.text(), expected=self.plan)
+        result = self.assembly.publish(
+            self.picks(), self.note.text(), expected=self.plan
+        )
         self.refresh(result["version"])
 
     def activate(self):
@@ -208,7 +227,10 @@ class AssemblyView(W.QWidget):
         self.refresh(version)
 
     def file(self):
-        return self.assembly.directory(self.versions.currentData()) / self.assembly.filename
+        return (
+            self.assembly.directory(self.versions.currentData())
+            / self.assembly.filename
+        )
 
     def inspect_version(self):
         self.assembly.verify(self.versions.currentData())
@@ -221,7 +243,9 @@ class AssemblyView(W.QWidget):
     def package(self):
         version = self.versions.currentData()
         name = f"{self.assembly.task.name}_Assembly_v{version:03d}.zip"
-        path = W.QFileDialog.getSaveFileName(self, "打包编号组装和依赖", name, "ZIP (*.zip)")[0]
+        path = W.QFileDialog.getSaveFileName(
+            self, "打包编号组装和依赖", name, "ZIP (*.zip)"
+        )[0]
         if path:
             result = self.assembly.package(version, path)
             self.summary.setText(f"已打包 · {result}")

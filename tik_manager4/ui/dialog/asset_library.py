@@ -32,7 +32,9 @@ class AssetBrowser(W.QWidget):
         self.timer.timeout.connect(lambda: self.safe_scan())
         self.roots = W.QComboBox()
         self.roots.setMinimumContentsLength(14)
-        self.roots.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.roots.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.category = W.QComboBox()
         self.category.addItems(["全部类型", *TYPES, "其他"])
         self.starred = W.QCheckBox("收藏")
@@ -84,7 +86,10 @@ class AssetBrowser(W.QWidget):
         self.star = button("收藏", lambda: owner.safe(self.favorite))
         owner.line(details, self.tags, ("保存标签", self.tag), self.star)
         owner.line(
-            details, ("复制路径", self.copy), ("所在目录", self.folder), ("复制到项目库", self.copy_asset)
+            details,
+            ("复制路径", self.copy),
+            ("所在目录", self.folder),
+            ("复制到项目库", self.copy_asset),
         )
         self.dest = W.QComboBox()
         self.label = W.QLineEdit()
@@ -98,7 +103,9 @@ class AssetBrowser(W.QWidget):
         if self.dcc.name.lower() in ("blender", "houdini"):
             for mode, name in enumerate(("导入当前场景", "引用到当前场景")):
                 self.host_actions.append(
-                    button(name, lambda ref=bool(mode): owner.safe(lambda: self.bring(ref)))
+                    button(
+                        name, lambda ref=bool(mode): owner.safe(lambda: self.bring(ref))
+                    )
                 )
             owner.line(details, *self.host_actions)
         split.addWidget(side)
@@ -121,7 +128,9 @@ class AssetBrowser(W.QWidget):
         self.dest.clear()
         if task:
             self.dest.addItems(list(task.categories))
-        self.task_label.setText(f"登记到 {task.parent_sub.name} / {task.name}" if task else "在左侧选择任务")
+        self.task_label.setText(
+            f"登记到 {task.parent_sub.name} / {task.name}" if task else "在左侧选择任务"
+        )
         self.describe()
 
     def refresh(self, key=None):
@@ -135,7 +144,10 @@ class AssetBrowser(W.QWidget):
             self.roots.setItemData(self.roots.count() - 1, path, QtCore.Qt.ToolTipRole)
         self.roots.setCurrentIndex(max(0, self.roots.findData(key)))
         self.roots.blockSignals(False)
-        admin = self.catalog.project.permission_level >= 2 and self.catalog.project.is_authenticated
+        admin = (
+            self.catalog.project.permission_level >= 2
+            and self.catalog.project.is_authenticated
+        )
         self.unmount_button.setEnabled(bool(self.roots.currentData()) and admin)
         self.scan()
 
@@ -150,7 +162,9 @@ class AssetBrowser(W.QWidget):
         self.found = 0
         self.table.setRowCount(0)
         self.latest.setEnabled(not key)
-        self.unmount_button.setEnabled(bool(key) and self.catalog.project.permission_level >= 2)
+        self.unmount_button.setEnabled(
+            bool(key) and self.catalog.project.permission_level >= 2
+        )
         if key:
             self.iterator = self.catalog.shared(key)
             self.timer.start(12)
@@ -183,7 +197,9 @@ class AssetBrowser(W.QWidget):
 
     def paint_row(self, row):
         item = self.items[row]
-        starred = item["id"] in self.catalog.data["favorites"].get(self.catalog.user, [])
+        starred = item["id"] in self.catalog.data["favorites"].get(
+            self.catalog.user, []
+        )
         fields = [
             ("★  " if starred else "") + item["name"],
             item["type"],
@@ -205,7 +221,9 @@ class AssetBrowser(W.QWidget):
         )
 
     def counter(self):
-        hint = "扫描中…" if self.timer.isActive() else "拖入文件收录副本，拖出文件到宿主"
+        hint = (
+            "扫描中…" if self.timer.isActive() else "拖入文件收录副本，拖出文件到宿主"
+        )
         self.count.setText(f"{self.found} / {len(self.items)}   ·   {hint}")
 
     def filter(self, *_):
@@ -240,37 +258,60 @@ class AssetBrowser(W.QWidget):
         self.tags.clear()
         self.label.clear()
         self.info.clear()
-        self.preview.setText("选择素材查看详情" if self.items else "拖入模型、贴图、声音或视频")
+        self.preview.setText(
+            "选择素材查看详情" if self.items else "拖入模型、贴图、声音或视频"
+        )
         if not item:
             return
         try:
             path = self.path()
             self.tags.setText(", ".join(self.catalog.data["tags"].get(item["id"], [])))
-            star = item["id"] in self.catalog.data["favorites"].get(self.catalog.user, [])
+            star = item["id"] in self.catalog.data["favorites"].get(
+                self.catalog.user, []
+            )
             self.star.setText("取消收藏" if star else "收藏")
             self.info.setPlainText(str(path))
             size = path.stat().st_size
-            self.info.appendPlainText(f"{size / 1048576:.2f} MB   {item.get('author', '')}")
+            self.info.appendPlainText(
+                f"{size / 1048576:.2f} MB   {item.get('author', '')}"
+            )
             self.preview.setText(path.name)
-            if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}:
+            if path.suffix.lower() in {
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".webp",
+                ".bmp",
+                ".tif",
+                ".tiff",
+            }:
                 reader = QtGui.QImageReader(str(path))
                 reader.setAutoTransform(True)
                 if reader.size().isValid():
-                    reader.setScaledSize(reader.size().scaled(350, 220, QtCore.Qt.KeepAspectRatio))
+                    reader.setScaledSize(
+                        reader.size().scaled(350, 220, QtCore.Qt.KeepAspectRatio)
+                    )
                     pix = QtGui.QPixmap.fromImage(reader.read())
                     if not pix.isNull():
                         self.preview.setPixmap(pix)
             label = re.sub(r"[^A-Za-z0-9_-]+", "_", path.stem).strip("_-")
             label = re.sub(r"_v\d+$", "", label, flags=re.I)
             self.label.setText(("Asset_" + (label or "Main"))[:48])
-            self.use.setEnabled(self.dest.count() > 0 and path.suffix.lower() in FORMATS)
+            self.use.setEnabled(
+                self.dest.count() > 0 and path.suffix.lower() in FORMATS
+            )
             for mode, action in enumerate(self.host_actions):
-                action.setEnabled(self.dest.count() > 0 and bool(ingestors(self.dcc, path, bool(mode))))
+                action.setEnabled(
+                    self.dest.count() > 0
+                    and bool(ingestors(self.dcc, path, bool(mode)))
+                )
         except (OSError, ValueError) as error:
             self.preview.setText(str(error))
 
     def browse(self):
-        paths, _ = W.QFileDialog.getOpenFileNames(self, "收录文件", str(self.catalog.root))
+        paths, _ = W.QFileDialog.getOpenFileNames(
+            self, "收录文件", str(self.catalog.root)
+        )
         if paths:
             self.ingest(paths)
 
@@ -281,25 +322,35 @@ class AssetBrowser(W.QWidget):
         self.starred.setChecked(False)
         self.refresh("")
         if items:
-            row = next(i for i, x in enumerate(self.items) if x["id"] == items[-1]["id"])
+            row = next(
+                i for i, x in enumerate(self.items) if x["id"] == items[-1]["id"]
+            )
             if self.table.isRowHidden(row):
                 self.latest.setChecked(False)
             self.table.selectRow(row)
-            self.owner.message.setText(f"已收录 {len(items)} 个文件，内容相同的版本已复用")
+            self.owner.message.setText(
+                f"已收录 {len(items)} 个文件，内容相同的版本已复用"
+            )
 
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls() and all(x.isLocalFile() for x in event.mimeData().urls()):
+        if event.mimeData().hasUrls() and all(
+            x.isLocalFile() for x in event.mimeData().urls()
+        ):
             event.setDropAction(QtCore.Qt.CopyAction)
             event.accept()
 
     def dropEvent(self, event):
-        paths = [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+        paths = [
+            url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()
+        ]
         self.owner.safe(lambda: self.ingest(paths))
         event.setDropAction(QtCore.Qt.CopyAction)
         event.accept()
 
     def mount(self):
-        path = W.QFileDialog.getExistingDirectory(self, "共享目录 · 只读", str(self.catalog.root))
+        path = W.QFileDialog.getExistingDirectory(
+            self, "共享目录 · 只读", str(self.catalog.root)
+        )
         if path:
             self.refresh(self.catalog.mount(path))
 
@@ -338,7 +389,9 @@ class AssetBrowser(W.QWidget):
         options = list(ingestors(self.dcc, selected, reference))
         name = None
         if len(options) > 1:
-            name, ok = W.QInputDialog.getItem(self, "宿主导入器", "选择插件", options, 0, False)
+            name, ok = W.QInputDialog.getItem(
+                self, "宿主导入器", "选择插件", options, 0, False
+            )
             if not ok:
                 return
         task = self.owner.task()
@@ -357,7 +410,11 @@ class AssetBrowser(W.QWidget):
         source = self.catalog.verified(self.require())
         task = self.owner.task()
         file = self.owner.manager.add(
-            task, self.dest.currentText(), self.label.text(), source, notes=f"素材库 · {source.name}"
+            task,
+            self.dest.currentText(),
+            self.label.text(),
+            source,
+            notes=f"素材库 · {source.name}",
         )
         self.owner.list_works()
         self.owner.files.setCurrentIndex(self.owner.files.findData(str(file)))

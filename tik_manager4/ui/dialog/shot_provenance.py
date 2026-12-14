@@ -59,7 +59,10 @@ class Provenance(W.QDialog):
         metadata = product(self.path)
         data = metadata.get("record")
         if not data:
-            self.add("出图记录", "文件清单无效" if metadata.get("invalid") else "没有关联的出图记录")
+            self.add(
+                "出图记录",
+                "文件清单无效" if metadata.get("invalid") else "没有关联的出图记录",
+            )
             return
         spec = data["settings"]
         self.add("出图", f"{data['engine']}    {spec['frames']}    {spec['fps']} fps")
@@ -81,7 +84,11 @@ class Provenance(W.QDialog):
         review = self.parentWidget()
         number = data.get("work_version")
         workspace = getattr(review.window(), "workspace", None)
-        if workspace is not None and type(number) is int and frame in metadata["indices"]:
+        if (
+            workspace is not None
+            and type(number) is int
+            and frame in metadata["indices"]
+        ):
             self.source = source, number, checksum
             self.locate.show()
         # Only the local queue knows about dependencies outside this project.
@@ -106,13 +113,15 @@ class Provenance(W.QDialog):
             path = Path(name) if external else self.manager.path(name)
             if path.is_file():
                 stat = path.stat()
-                state = "未变化" if [stat.st_size, stat.st_mtime_ns] == stamp else "已变化"
+                state = (
+                    "未变化" if [stat.st_size, stat.st_mtime_ns] == stamp else "已变化"
+                )
             else:
                 state = "缺失"
             self.add("项目外" if external else path.suffix or "文件", name, state)
 
     def select_work(self):
-        """Return to this task's recorded work version, even if there are newer versions."""
+        """Return to the exact work version recorded for this task."""
         source, number, checksum = self.source
         project = self.manager.project
         try:
@@ -121,7 +130,11 @@ class Provenance(W.QDialog):
             if digest(self.path.parent / MANIFEST) != checksum:
                 raise ValueError("出图记录已更新，请重新查看来源")
             work, version = project.find_work_by_absolute_path(str(source))
-            if not work or version != number or work.task_id != self.parentWidget().task.id:
+            if (
+                not work
+                or version != number
+                or work.task_id != self.parentWidget().task.id
+            ):
                 raise ValueError("工作版本与当前镜头或出图记录不符")
         except (ValueError, OSError) as error:
             self.add("无法定位", error)
@@ -139,6 +152,9 @@ class Provenance(W.QDialog):
             item.setText(2, state)
 
     def copy(self):
-        rows = ["\t".join(item.text(i) for i in range(3)) for item in self.table.selectedItems()]
+        rows = [
+            "\t".join(item.text(i) for i in range(3))
+            for item in self.table.selectedItems()
+        ]
         if rows:
             W.QApplication.clipboard().setText("\n".join(rows))

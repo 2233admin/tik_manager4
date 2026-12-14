@@ -34,7 +34,9 @@ class AssignmentView(W.QWidget):
         split = W.QSplitter(QtCore.Qt.Vertical)
         layout.addWidget(split, 1)
         self.table = W.QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["任务", "工种", "负责人", "状态", "开始", "截止", "最近备注"])
+        self.table.setHorizontalHeaderLabels(
+            ["任务", "工种", "负责人", "状态", "开始", "截止", "最近备注"]
+        )
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
@@ -47,11 +49,21 @@ class AssignmentView(W.QWidget):
         form = W.QVBoxLayout(edit)
         self.target = W.QComboBox()
         self.target.setMinimumContentsLength(15)
-        self.target.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.target.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.department, self.artist, self.status = (W.QComboBox() for _ in range(3))
         self.status.addItems(self.board.statuses)
         owner.line(
-            form, "任务", self.target, "工种", self.department, "负责人", self.artist, "状态", self.status
+            form,
+            "任务",
+            self.target,
+            "工种",
+            self.department,
+            "负责人",
+            self.artist,
+            "状态",
+            self.status,
         )
         self.start, self.due = W.QLineEdit(), W.QLineEdit()
         for field in (self.start, self.due):
@@ -116,7 +128,9 @@ class AssignmentView(W.QWidget):
 
     def load(self, *_):
         task = self.tasks.get(self.target.currentData())
-        self.current = self.board.key(task, self.department.currentText()) if task else None
+        self.current = (
+            self.board.key(task, self.department.currentText()) if task else None
+        )
         item = self.board.data["items"].get(self.current, {})
         self.artist.setCurrentIndex(self.artist.findData(item.get("artist", "")))
         self.start.setText(item.get("start", ""))
@@ -125,7 +139,8 @@ class AssignmentView(W.QWidget):
         self.note.clear()
         self.history.setPlainText(
             "\n".join(
-                f"{e['time'][:16].replace('T', ' ')} UTC   {e['actor']}   →   {e['artist'] or '未分派'}"
+                f"{e['time'][:16].replace('T', ' ')} UTC   {e['actor']}   "
+                f"→   {e['artist'] or '未分派'}"
                 f"   {e['status']}   {e['start']} – {e['due']}   {e.get('note', '')}"
                 for e in reversed(item.get("history", []))
             )
@@ -154,7 +169,9 @@ class AssignmentView(W.QWidget):
         self.table.blockSignals(True)
         self.table.setRowCount(0)
         visible = []
-        for key, item, late in self.board.records(self.mine.isChecked(), status, self.late.isChecked()):
+        for key, item, late in self.board.records(
+            self.mine.isChecked(), status, self.late.isChecked()
+        ):
             task = self.tasks.get(item["task"])
             name = task_name(task) if task else f"已移除 · {item['task']}"
             fields = [
@@ -194,7 +211,11 @@ class AssignmentView(W.QWidget):
 
     def save(self):
         task = self.tasks.get(self.target.currentData())
-        if not task or not self.department.currentText() or self.artist.currentIndex() < 0:
+        if (
+            not task
+            or not self.department.currentText()
+            or self.artist.currentIndex() < 0
+        ):
             raise ValueError("请先选择任务、工种和有效负责人")
         self.board.save(
             task,
@@ -207,7 +228,9 @@ class AssignmentView(W.QWidget):
         )
         self.load()
         self.populate()
-        self.owner.message.setText(f"已保存   {task_name(task)}   {self.department.currentText()}")
+        self.owner.message.setText(
+            f"已保存   {task_name(task)}   {self.department.currentText()}"
+        )
 
     def locate(self):
         task = self.tasks.get(self.target.currentData())

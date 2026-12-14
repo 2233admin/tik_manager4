@@ -60,7 +60,8 @@ def expand(key, pattern, **values):
     if key == "label" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}", pattern):
         raise ValueError("工作名限 48 位英文、数字、下划线或短横线，以字母开头")
     if key == "input" and (
-        not pattern.startswith("Inputs/") or not pattern.endswith("." + str(values["ext"]))
+        not pattern.startswith("Inputs/")
+        or not pattern.endswith("." + str(values["ext"]))
     ):
         raise ValueError("接收路径须以 Inputs/ 开头，并保留扩展名")
     return pattern
@@ -78,14 +79,27 @@ def profile(project):
 def validate(settings, sequence=SAMPLE["sequence"], shot=SAMPLE["shot"], categories=()):
     sample = dict(SAMPLE, sequence=sequence, shot=shot)
     preview = {key: expand(key, settings[key], **sample) for key in DEFAULTS}
-    reserved = {"inputs", "tikdatabase", "layout", "animation", "fx", "lighting", "comp"}
+    reserved = {
+        "inputs",
+        "tikdatabase",
+        "layout",
+        "animation",
+        "fx",
+        "lighting",
+        "comp",
+    }
     reserved.update(c.casefold() for c in categories)
     directories = ("cache", "render", "review", "assembly")
     for key in directories:
         if preview[key].split("/")[0].casefold() in reserved:
             raise ValueError("输出目录不能和工种或接收目录重合")
     names = [preview[k].casefold() + "/" for k in directories]
-    if any(p.startswith(q) for i, p in enumerate(names) for j, q in enumerate(names) if i != j):
+    if any(
+        p.startswith(q)
+        for i, p in enumerate(names)
+        for j, q in enumerate(names)
+        if i != j
+    ):
         raise ValueError("缓存、渲染、审片和组装需使用独立路径")
     return preview
 
@@ -145,7 +159,11 @@ def compare_spec(spec, actual):
             spec["end_frame"] + spec["post_handle"],
         ]
     expected.update(fps=spec.get("fps"), resolution=spec.get("resolution"))
-    for key, label in (("range", "帧段（含预留）"), ("fps", "帧率"), ("resolution", "分辨率")):
+    for key, label in (
+        ("range", "帧段（含预留）"),
+        ("fps", "帧率"),
+        ("resolution", "分辨率"),
+    ):
         want, got = expected.get(key), actual.get(key)
         if want is None or got is None:
             result = "未指定" if want is None else "未读取"
@@ -159,7 +177,9 @@ def frames(expression, limit=100000):
     """Inclusive frame ranges and stride. Preserve order; never evaluate expressions."""
     values = {}
     for span in expression.split(","):
-        match = re.fullmatch(r"\s*(-?\d{1,8})(?:\s*-\s*(-?\d{1,8})(?:\s*[xX](\d{1,6}))?)?\s*", span)
+        match = re.fullmatch(
+            r"\s*(-?\d{1,8})(?:\s*-\s*(-?\d{1,8})(?:\s*[xX](\d{1,6}))?)?\s*", span
+        )
         if not match:
             raise ValueError("例如 59-99x4,84 或 59-99")
         start = int(match[1])

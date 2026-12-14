@@ -34,7 +34,9 @@ def token(value):
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}", value) or re.fullmatch(
         r"(?i:con|prn|aux|nul|com\d|lpt\d|.*_v\d+)", value
     ):
-        raise ValueError("名称需以英文字母开头，不加版本号，限英文、数字、下划线、短横线")
+        raise ValueError(
+            "名称需以英文字母开头，不加版本号，限英文、数字、下划线、短横线"
+        )
     return value
 
 
@@ -51,10 +53,14 @@ def published_elements(task):
     for category in task.categories.values():
         for work in category.works.values():
             work.publish.scan_publish_versions()
-            for pub in sorted(work.publish.get_versions(), key=lambda v: v.version, reverse=True):
+            for pub in sorted(
+                work.publish.get_versions(), key=lambda v: v.version, reverse=True
+            ):
                 if pub.version > 0:
                     for element in pub.elements:
-                        path = Path(pub.get_element_path(element["type"], relative=False))
+                        path = Path(
+                            pub.get_element_path(element["type"], relative=False)
+                        )
                         yield work, pub, element, path
 
 
@@ -97,7 +103,9 @@ class ShotStates:
             for name, data in definitions.items()
             if data.get("type") == "shot" and not data.get("archived")
         ]
-        return [c for c in CATEGORIES if c in allowed] + [c for c in allowed if c not in CATEGORIES]
+        return [c for c in CATEGORIES if c in allowed] + [
+            c for c in allowed if c not in CATEGORIES
+        ]
 
     def shot(self, sequence, shot, start, end, fps, categories=None, settings=None):
         self.check()
@@ -117,7 +125,8 @@ class ShotStates:
         metadata = dict(start_frame=start, end_frame=end, fps=fps)
         if settings is not None:
             metadata.update(
-                pre_handle=settings.get("pre_handle", 0), post_handle=settings.get("post_handle", 0)
+                pre_handle=settings.get("pre_handle", 0),
+                post_handle=settings.get("post_handle", 0),
             )
             if "resolution" in settings:
                 metadata["resolution"] = settings["resolution"]
@@ -129,7 +138,9 @@ class ShotStates:
         if self.project.find_sub_by_path("Sequences") in (None, -1):
             raise ValueError("请先使用 Asset-Sequence 模板建项目")
         if self.project.find_sub_by_path(parent) in (None, -1):
-            self.project.create_sub_project(sequence, parent_path="Sequences", mode="shot")
+            self.project.create_sub_project(
+                sequence, parent_path="Sequences", mode="shot"
+            )
         sub = self.project.find_sub_by_path(parent)
         sub.scan_tasks()
         if shot in sub.tasks:
@@ -147,7 +158,9 @@ class ShotStates:
         context = dict(shot=task.name, sequence=task.parent_sub.name)
         if name.lower() in ("render", "cache", "review", "assembly"):
             key = name.lower()
-            name = validate(profile(self.project), categories=task.categories, **context)[key]
+            name = validate(
+                profile(self.project), categories=task.categories, **context
+            )[key]
         return self.path(Path(task.parent_sub.path) / task.name / name)
 
     def work_label(self, task, category, label):
@@ -169,7 +182,9 @@ class ShotStates:
         cat = task.categories[category]
         name = cat.construct_name(self.work_label(task, category, label))
         dcc = FORMATS[suffix]
-        existing = next((w for w in cat.all_works.values() if w.dcc == dcc and w.name == name), None)
+        existing = next(
+            (w for w in cat.all_works.values() if w.dcc == dcc and w.name == name), None
+        )
         version = existing.get_last_version() + 1 if existing else 1
         return self.path(
             Path(cat.get_relative_work_path(override_dcc=dcc))
@@ -198,7 +213,16 @@ class ShotStates:
             raise IOError("文件复制校验失败")
         return target
 
-    def queue(self, file, action, dest="Fx", element="snapshot", policy="latest", comment="", export=None):
+    def queue(
+        self,
+        file,
+        action,
+        dest="Fx",
+        element="snapshot",
+        policy="latest",
+        comment="",
+        export=None,
+    ):
         self.check()
         source = Path(file).resolve().relative_to(self.root).as_posix()
         if action not in ("Publish", "Input"):
@@ -208,7 +232,11 @@ class ShotStates:
         if action == "Input":
             row.update(element=token(element), policy=policy)
         if export is not None:
-            if action != "Publish" or Path(source).suffix.lower() not in (".blend", ".hip", ".hiplc"):
+            if action != "Publish" or Path(source).suffix.lower() not in (
+                ".blend",
+                ".hip",
+                ".hiplc",
+            ):
                 raise ValueError("请选择 Blender 或 Houdini 工作版本")
             self.validate_export(export)
             element = "usd"
@@ -257,7 +285,11 @@ class ShotStates:
     def snapshots(work, element="snapshot"):
         work.publish.scan_publish_versions()
         return sorted(
-            (p for p in work.publish.versions if p.version > 0 and p.get_element_path(element)),
+            (
+                p
+                for p in work.publish.versions
+                if p.version > 0 and p.get_element_path(element)
+            ),
             key=lambda p: p.version,
             reverse=True,
         )
@@ -274,9 +306,15 @@ class ShotStates:
         elif policy != "latest":
             pubs = [p for p in pubs if p.version == policy]
         if not pubs:
-            raise ValueError(f"等待上游发布 {element}" if policy == "latest" else "指定发布版不存在")
+            raise ValueError(
+                f"等待上游发布 {element}" if policy == "latest" else "指定发布版不存在"
+            )
         pub = pubs[0]
-        return work, pub.version, self.path(pub.get_element_path(element, relative=False))
+        return (
+            work,
+            pub.version,
+            self.path(pub.get_element_path(element, relative=False)),
+        )
 
     def destination(self, row, work, version, source):
         dest = token(row["dest"])
@@ -299,9 +337,12 @@ class ShotStates:
         return self.path(shot / path)
 
     def publish_path(self, row, work, source, number):
-        prefix, suffix = ("USD", ".usdc") if row.get("export") else ("SNAPSHOT", source.suffix)
+        prefix, suffix = (
+            ("USD", ".usdc") if row.get("export") else ("SNAPSHOT", source.suffix)
+        )
         return self.path(
-            Path(work.publish.get_publish_project_folder()) / f"{prefix}_{work.name}_v{number:03d}{suffix}"
+            Path(work.publish.get_publish_project_folder())
+            / f"{prefix}_{work.name}_v{number:03d}{suffix}"
         )
 
     def store_dependencies(self, report):
@@ -329,11 +370,13 @@ class ShotStates:
                 yield name
 
     def unchanged(self, row, work, version, source, checksum, read_hash=digest):
-        """Share the actual skip decision with the preview, including modified outputs."""
+        """Use the same skip decision for execution and preview."""
         if not row.get("output") or row.get("version") != version:
             return False
         old = self.path(row["output"])
-        if row["action"] == "Input" and old != self.destination(row, work, version, source):
+        if row["action"] == "Input" and old != self.destination(
+            row, work, version, source
+        ):
             return False
         if row.get("export") and (
             row.get("published_export", row["export"]) != row["export"]
@@ -348,10 +391,12 @@ class ShotStates:
 
     @staticmethod
     def selected(index, only):
-        return only is None or (index == only if isinstance(only, int) else index in only)
+        return only is None or (
+            index == only if isinstance(only, int) else index in only
+        )
 
     def preview(self, only=None):
-        """Project native version counters across enabled rows without reserving a slot."""
+        """Preview version numbers for enabled rows without reserving them."""
         self.check()
         pending, counters, hashes, destinations = {}, {}, {}, {}
         media_targets = set()
@@ -368,22 +413,36 @@ class ShotStates:
             try:
                 work, version, source = self.resolve(row)
                 if row["action"] in shot_outputs.ACTIONS:
-                    target, status = shot_outputs.preview(self, row, work, source, read_hash, media_targets)
+                    target, status = shot_outputs.preview(
+                        self, row, work, source, read_hash, media_targets
+                    )
                     yield i, source, target, status, None
                     continue
                 group = (source.parent, row.get("element", "snapshot"))
                 if row["action"] == "Publish":
                     checksum = read_hash(source)
                     if self.unchanged(row, work, version, source, checksum, read_hash):
-                        yield i, source, self.path(row["output"]), "内容一致，跳过", None
+                        yield (
+                            i,
+                            source,
+                            self.path(row["output"]),
+                            "内容一致，跳过",
+                            None,
+                        )
                         continue
                     work.publish.scan_publish_versions()
-                    number = counters.get(source.parent, work.publish.get_last_version()) + 1
+                    number = (
+                        counters.get(source.parent, work.publish.get_last_version()) + 1
+                    )
                     target = self.publish_path(row, work, source, number)
                     if target.exists():
                         raise ValueError(f"发布路径已被占用 {target}")
                     counters[source.parent] = number
-                    pending[group] = (number, target, None if row.get("export") else checksum)
+                    pending[group] = (
+                        number,
+                        target,
+                        None if row.get("export") else checksum,
+                    )
                     status = f"将发布 v{number:03d}"
                 else:
                     if row.get("policy", "latest") == "latest" and group in pending:
@@ -415,18 +474,24 @@ class ShotStates:
             if row["action"] in shot_outputs.ACTIONS:
                 return shot_outputs.state(self, work, row, source)
             if row.get("output") and self.path(row["output"]).is_file():
-                if row.get("export") and row.get("published_export", row["export"]) != row["export"]:
+                if (
+                    row.get("export")
+                    and row.get("published_export", row["export"]) != row["export"]
+                ):
                     return "导出设置已变更"
                 if row.get("export") and any(self.changed_dependencies(row)):
                     return "外部依赖已变更"
-                if row["action"] == "Input" and self.path(row["output"]) != self.destination(
-                    row, work, version, source
-                ):
+                if row["action"] == "Input" and self.path(
+                    row["output"]
+                ) != self.destination(row, work, version, source):
                     return "有更新"
                 stat = self.path(row["output"]).stat()
                 if "output_stamp" in row and row["output_stamp"] != stat.st_mtime_ns:
                     return "产物已变动"
-                if row.get("version") == version and row.get("stamp") == source.stat().st_mtime_ns:
+                if (
+                    row.get("version") == version
+                    and row.get("stamp") == source.stat().st_mtime_ns
+                ):
                     return "已完成"
                 return "有更新"
             return "待执行"
@@ -455,7 +520,11 @@ class ShotStates:
             # The native version panel reuses the project's publisher without
             # resetting source_path. Keep our temporary export local to this step.
             pub = SnapshotPublisher(self.project)
-            pub.work_object, pub.work_version, pub.source_path = work, version, str(product)
+            pub.work_object, pub.work_version, pub.source_path = (
+                work,
+                version,
+                str(product),
+            )
             pub.resolve(element_type=element)
             target = self.publish_path(row, work, source, pub.publish_version)
             if target.exists():
@@ -472,12 +541,16 @@ class ShotStates:
                 pub.discard()
                 raise
             pub.publish(
-                notes=row.get("comment", "").strip() or comment.strip() or "State Manager: " + source.name
+                notes=row.get("comment", "").strip()
+                or comment.strip()
+                or "State Manager: " + source.name
             )
             work.publish.scan_publish_versions()
             release = work.publish.get_version(pub.publish_version)
             row["published"] = pub.publish_version
-            return self.path(release.get_element_path(element, relative=False)), checksum
+            return self.path(
+                release.get_element_path(element, relative=False)
+            ), checksum
 
     def run(self, only=None, comment="", runner=None):
         self.check()
@@ -490,18 +563,24 @@ class ShotStates:
             work, version, source = self.plan(row)
             checksum = digest(source)
             if row["action"] in shot_outputs.ACTIONS:
-                shot_outputs.run(self, work, version, source, row, checksum, comment, runner)
+                shot_outputs.run(
+                    self, work, version, source, row, checksum, comment, runner
+                )
                 continue
             if self.unchanged(row, work, version, source, checksum):
                 old = self.path(row["output"])
-                stamps = dict(stamp=source.stat().st_mtime_ns, output_stamp=old.stat().st_mtime_ns)
+                stamps = dict(
+                    stamp=source.stat().st_mtime_ns, output_stamp=old.stat().st_mtime_ns
+                )
                 if any(row.get(k) != v for k, v in stamps.items()):
                     row.update(stamps)
                     self.save()
                 continue
             if row["action"] == "Publish":
                 staged = dict(row, source_hash=checksum)
-                target, checksum = self._publish(work, version, source, staged, comment, runner)
+                target, checksum = self._publish(
+                    work, version, source, staged, comment, runner
+                )
                 row.update(staged)
             else:
                 target = self.destination(row, work, version, source)

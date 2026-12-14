@@ -11,7 +11,8 @@ from tik_manager4.objects.production import ProjectFile, timestamp, title
 from tik_manager4.objects.shot_states import digest, FORMATS
 
 TYPES = {
-    "模型与场景": set(FORMATS) | {".ply", ".stl", ".gltf", ".ma", ".mb", ".c4d", ".max", ".hipnc"},
+    "模型与场景": set(FORMATS)
+    | {".ply", ".stl", ".gltf", ".ma", ".mb", ".c4d", ".max", ".hipnc"},
     "图像与贴图": {
         ".jpg",
         ".jpeg",
@@ -108,7 +109,11 @@ class Library(ProjectFile):
             yield None
 
     def path(self, item):
-        directory = self.data["roots"].get(item["root"]) if item.get("root") else self.root / "Library"
+        directory = (
+            self.data["roots"].get(item["root"])
+            if item.get("root")
+            else self.root / "Library"
+        )
         if not directory:
             raise ValueError("共享目录已移除")
         folder = Path(directory).resolve()
@@ -128,7 +133,11 @@ class Library(ProjectFile):
                 if not src.is_file():
                     raise ValueError("只收录文件，共享文件夹请用「挂载目录」")
                 checksum = digest(src)
-                earlier = [f for f in changed["files"] if f["name"].casefold() == src.name.casefold()]
+                earlier = [
+                    f
+                    for f in changed["files"]
+                    if f["name"].casefold() == src.name.casefold()
+                ]
                 match = next(
                     (
                         f
@@ -172,7 +181,7 @@ class Library(ProjectFile):
         return accepted
 
     def verified(self, item):
-        """Verify immutable project copies before creating work or inserting in a scene."""
+        """Check the project copy before work creation or scene import."""
         path = self.path(item)
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -200,9 +209,15 @@ class Library(ProjectFile):
             return False
         if starred and key not in self.data["favorites"].get(self.user, []):
             return False
-        if latest and "version" in item and self.newest.get(item["name"].casefold()) != key:
+        if (
+            latest
+            and "version" in item
+            and self.newest.get(item["name"].casefold()) != key
+        ):
             return False
-        text = " ".join([item["path"], item["type"], *self.data["tags"].get(key, [])]).casefold()
+        text = " ".join(
+            [item["path"], item["type"], *self.data["tags"].get(key, [])]
+        ).casefold()
         return all(q in text for q in query.casefold().split())
 
     @property

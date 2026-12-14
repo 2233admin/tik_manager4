@@ -8,13 +8,35 @@ from uuid import uuid4
 
 from tik_manager4.objects import shot_exr
 from tik_manager4.objects.shot_profile import frames, shot_spec
-from tik_manager4.objects.shot_outputs import MANIFEST as MANIFEST, ffmpeg_tool
-from tik_manager4.objects.review_media import MOVIES, STILLS, SEQUENCE as SEQUENCE, collect, product
+from tik_manager4.objects.shot_outputs import MANIFEST, ffmpeg_tool
+from tik_manager4.objects.review_media import (
+    MOVIES,
+    STILLS,
+    SEQUENCE,
+    collect,
+    product,
+)
 from tik_manager4.ui.Qt import QtCore, QtGui, QtWidgets as W
 from tik_manager4.ui.widgets.common import TikButton
 from tik_manager4.ui.dialog.review_compare import CompareCanvas, InspectImage
 from tik_manager4.ui.dialog.review_cache import MovieCache
 from tik_manager4.ui.dialog.review_notes import ReviewNotes
+
+# Existing review integrations import media helpers from this module.
+__all__ = [
+    "Alignment",
+    "FrameImage",
+    "MediaView",
+    "Reference",
+    "ShotMedia",
+    "MANIFEST",
+    "MOVIES",
+    "SEQUENCE",
+    "STILLS",
+    "collect",
+    "ffmpeg_tool",
+    "product",
+]
 
 
 class Reference:
@@ -22,15 +44,22 @@ class Reference:
 
     def __init__(self, manager, task, first):
         self.manager, self.first = manager, first
-        self.file = Path(manager.project.database_path) / "shot_media" / f"{int(task.id)}.json"
+        self.file = (
+            Path(manager.project.database_path) / "shot_media" / f"{int(task.id)}.json"
+        )
         self.original = self.file.read_bytes() if self.file.is_file() else None
         self.data = json.loads(self.original) if self.original else {}
         self.path = None
         if self.data:
             candidate = Path(self.data["movie"])
-            if candidate.suffix.lower() not in MOVIES or type(self.data["offset"]) is not int:
+            if (
+                candidate.suffix.lower() not in MOVIES
+                or type(self.data["offset"]) is not int
+            ):
                 raise ValueError("原片对齐设置无效")
-            self.path = candidate if candidate.is_absolute() else manager.path(candidate)
+            self.path = (
+                candidate if candidate.is_absolute() else manager.path(candidate)
+            )
 
     def frame(self, number):
         return number + self.data.get("offset", 1 - self.first)
@@ -46,8 +75,16 @@ class Reference:
                 raise ValueError("请选择视频文件")
             if type(source_frame) is not int or source_frame < 1:
                 raise ValueError("原片帧号从 1 开始")
-            movie = path.relative_to(self.manager.root) if path.is_relative_to(self.manager.root) else path
-            data = dict(movie=movie.as_posix(), offset=source_frame - self.first, partner=partner)
+            movie = (
+                path.relative_to(self.manager.root)
+                if path.is_relative_to(self.manager.root)
+                else path
+            )
+            data = dict(
+                movie=movie.as_posix(),
+                offset=source_frame - self.first,
+                partner=partner,
+            )
         payload = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
         self.file.parent.mkdir(exist_ok=True)
         tmp = self.file.with_suffix("." + uuid4().hex + ".tmp")
@@ -78,12 +115,16 @@ class Alignment(W.QDialog):
         self.start.setValue(reference.frame(reference.first))
         form.addRow(f"工程帧 {reference.first} 对应原片帧", self.start)
         self.partner = W.QComboBox()
-        self.partner.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.partner.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.partner.addItem("自动选择", "")
         for role, name, _ in items:
             label = f"{role} / {name}"
             self.partner.addItem(label, label)
-        self.partner.setCurrentIndex(max(0, self.partner.findData(reference.data.get("partner", ""))))
+        self.partner.setCurrentIndex(
+            max(0, self.partner.findData(reference.data.get("partner", "")))
+        )
         form.addRow("默认对照", self.partner)
         self.note = W.QLabel("原片从第 1 帧计。请选与镜头同帧率的恒帧率视频。")
         self.note.setWordWrap(True)
@@ -118,7 +159,9 @@ class Alignment(W.QDialog):
                 if not self.path.text().strip():
                     raise ValueError("请选择原片文件")
                 self.reference.save(
-                    Path(self.path.text().strip()), self.start.value(), self.partner.currentData()
+                    Path(self.path.text().strip()),
+                    self.start.value(),
+                    self.partner.currentData(),
                 )
         except Exception as exc:
             self.note.setText(str(exc))
@@ -141,7 +184,9 @@ class MediaView(W.QWidget):
         super().__init__(parent)
         self.first, self.fps = first, fps
         self.choice = W.QComboBox()
-        self.choice.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.choice.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.items = items
         self.record_path = self.record = None
         self.cache = OrderedDict()
@@ -163,10 +208,14 @@ class MediaView(W.QWidget):
         box.setContentsMargins(0, 0, 0, 0)
         self.channel = W.QComboBox()
         self.channel.setMinimumContentsLength(12)
-        self.channel.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.channel.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.transform = W.QComboBox()
         self.transform.addItems(["AgX", "Standard", "线性"])
-        self.transform.setToolTip("EXR 快览 · Blender OCIO → sRGB，不套用工程曝光、Look 或曲线")
+        self.transform.setToolTip(
+            "EXR 快览 · Blender OCIO → sRGB，不套用工程曝光、Look 或曲线"
+        )
         title = W.QHBoxLayout()
         if title_widget is None:
             title.addWidget(self.choice, 3)
@@ -184,8 +233,12 @@ class MediaView(W.QWidget):
         menu.addAction("复制路径").triggered.connect(self.copy)
         if isinstance(parent, ShotMedia):
             menu.addSeparator()
-            menu.addAction("完整版本加入播放列表…").triggered.connect(lambda: self.add_to_list(False))
-            menu.addAction("审片帧段加入播放列表…").triggered.connect(lambda: self.add_to_list(True))
+            menu.addAction("完整版本加入播放列表…").triggered.connect(
+                lambda: self.add_to_list(False)
+            )
+            menu.addAction("审片帧段加入播放列表…").triggered.connect(
+                lambda: self.add_to_list(True)
+            )
         more.setMenu(menu)
         title.addWidget(more)
         self.channel.hide()
@@ -269,7 +322,10 @@ class MediaView(W.QWidget):
             indices = [n - self.first for n in span]
         if indices:
             self.read_ahead.start(
-                path, min(indices), max(indices), metadata.get("settings", {}).get("fps", self.fps)
+                path,
+                min(indices),
+                max(indices),
+                metadata.get("settings", {}).get("fps", self.fps),
             )
 
     def copy(self):
@@ -353,7 +409,14 @@ class MediaView(W.QWidget):
             self.image.setText("未找到 FFmpeg，无法解码视频")
             return
         self.image.setText("读取中…")
-        args = ["-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe"]
+        args = [
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-protocol_whitelist",
+            "file,pipe",
+        ]
         if ext in MOVIES:
             offset = self.position()
             if offset < 0:
@@ -393,13 +456,19 @@ class MediaView(W.QWidget):
         self.channel.clear()
         for _, name in groups:
             self.channel.addItem(name.rsplit(".", 1)[-1] or "RGB", name)
-            self.channel.setItemData(self.channel.count() - 1, name, QtCore.Qt.ToolTipRole)
+            self.channel.setItemData(
+                self.channel.count() - 1, name, QtCore.Qt.ToolTipRole
+            )
         self.channel.setCurrentIndex(max(0, self.channel.findData(current)))
         self.channel.blockSignals(False)
         self.channel.setVisible(len(groups) > 1)
         color = bool(config and space in shot_exr.COLOR_SPACES)
         self.transform.setVisible(color)
-        view = self.transform.currentText() if color and self.transform.currentIndex() < 2 else ""
+        view = (
+            self.transform.currentText()
+            if color and self.transform.currentIndex() < 2
+            else ""
+        )
         index = self.channel.currentIndex()
         self.cache_key += (index, view)
         if self.recall():
@@ -431,7 +500,11 @@ class MediaView(W.QWidget):
             self.image.setText("解码失败或超时")
 
     def frame_info(self):
-        label = f"原片 F{self.reference.frame(self.frame)}" if self.original() else f"工程 F{self.frame}"
+        label = (
+            f"原片 F{self.reference.frame(self.frame)}"
+            if self.original()
+            else f"工程 F{self.frame}"
+        )
         return f"{label}   ·   {self.rate:g} fps" + self.suffix
 
     def finished(self, proc):
@@ -439,12 +512,18 @@ class MediaView(W.QWidget):
             return
         pix = QtGui.QPixmap()
         if proc.exitCode() == 0 and (
-            pix.load(str(self.output)) if self.output else pix.loadFromData(proc.readAllStandardOutput())
+            pix.load(str(self.output))
+            if self.output
+            else pix.loadFromData(proc.readAllStandardOutput())
         ):
             self.show_image(pix, self.frame_info())
         else:
             self.image.setText("超出片段或无法解码")
-            self.info.setText(bytes(proc.readAllStandardError()).decode("utf-8", "replace")[-210:].strip())
+            self.info.setText(
+                bytes(proc.readAllStandardError())
+                .decode("utf-8", "replace")[-210:]
+                .strip()
+            )
         self.stop()
 
     def recall(self):
@@ -473,7 +552,9 @@ class MediaView(W.QWidget):
         if self.pixmap:
             self.image.setPixmap(
                 self.pixmap.scaled(
-                    self.image.size(), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+                    self.image.size(),
+                    QtCore.Qt.KeepAspectRatio,
+                    QtCore.Qt.SmoothTransformation,
                 )
             )
 
@@ -498,7 +579,9 @@ class ShotMedia(W.QDialog):
         layout = W.QVBoxLayout(self)
         self.two = W.QCheckBox("双栏同帧对照")
         self.direction = W.QComboBox()
-        self.direction.addItems(["左右", "上下", "左右划像", "上下划像", "叠化", "差值"])
+        self.direction.addItems(
+            ["左右", "上下", "左右划像", "上下划像", "叠化", "差值"]
+        )
         self.direction.setCurrentIndex(1 if self.reference.path else 0)
         self.direction.currentIndexChanged.connect(self.arrange)
         self.align_button = TikButton(text="原片对齐…")
@@ -508,7 +591,9 @@ class ShotMedia(W.QDialog):
         self.library_button.setAutoDefault(False)
         self.library_button.clicked.connect(self.library)
         self.total = W.QLabel()
-        self.expression = W.QLineEdit(f"{first}-{last}" if first != last else str(first))
+        self.expression = W.QLineEdit(
+            f"{first}-{last}" if first != last else str(first)
+        )
         self.expression.setToolTip("连续 59-99，隔帧 59-99x2，单帧 84")
         header = W.QHBoxLayout()
         for w in (
@@ -546,7 +631,9 @@ class ShotMedia(W.QDialog):
         self.play_loop.setToolTip("空格播放或暂停，方向键逐帧")
         self.play_loop.toggled.connect(self.play_pause)
         for view in self.views:
-            view.choice.currentIndexChanged.connect(lambda *_: self.play_loop.setChecked(False))
+            view.choice.currentIndexChanged.connect(
+                lambda *_: self.play_loop.setChecked(False)
+            )
         for w in (self.play_loop, self.prev, self.slider, self.next, self.counter):
             bar.addWidget(w, 1 if w is self.slider else 0)
         layout.addLayout(bar)
@@ -595,13 +682,17 @@ class ShotMedia(W.QDialog):
             view.items = [*view.items, entry]
             view.choice.addItem(f"{entry[0]} / {entry[1]}")
             view.choice.blockSignals(False)
-        self.total.setText(f"{len(self.views[0].items)} 组媒体    ·    {self.views[0].fps:g} fps")
+        self.total.setText(
+            f"{len(self.views[0].items)} 组媒体    ·    {self.views[0].fps:g} fps"
+        )
 
     def select_output(self, path):
-        """Show a specific queued version opposite the reference, using its own frame range."""
+        """Compare a queued version to the reference over its own frame range."""
         view = self.views[1 if self.reference.path else 0]
         for i, (role, _, media) in enumerate(view.items):
-            if role != "原片" and (media == path or isinstance(media, dict) and path in media.values()):
+            if role != "原片" and (
+                media == path or isinstance(media, dict) and path in media.values()
+            ):
                 view.choice.setCurrentIndex(i)
                 settings = product(path).get("settings")
                 if settings:
@@ -645,14 +736,20 @@ class ShotMedia(W.QDialog):
         mode = self.direction.currentIndex()
         wipe = self.two.isChecked() and mode >= 2
         self.canvas.setVisible(wipe)
-        self.canvas.setCursor(QtCore.Qt.SplitVCursor if mode == 3 else QtCore.Qt.SplitHCursor)
+        self.canvas.setCursor(
+            QtCore.Qt.SplitVCursor if mode == 3 else QtCore.Qt.SplitHCursor
+        )
         for view in self.views:
             view.image.setVisible(not wipe)
         self.layout().setStretchFactor(self.sides, 0 if wipe else 1)
         stacked = self.direction.currentIndex() == 1
-        self.sides.setDirection(W.QBoxLayout.TopToBottom if stacked else W.QBoxLayout.LeftToRight)
+        self.sides.setDirection(
+            W.QBoxLayout.TopToBottom if stacked else W.QBoxLayout.LeftToRight
+        )
         if stacked and self.height() < 760:
-            self.resize(self.width(), min(760, self.screen().availableGeometry().height() - 80))
+            self.resize(
+                self.width(), min(760, self.screen().availableGeometry().height() - 80)
+            )
         self.update_compare()
 
     def update_compare(self):
@@ -678,9 +775,14 @@ class ShotMedia(W.QDialog):
     def keyPressEvent(self, event):
         if event.key() == QtCore.Qt.Key_Space and not self.expression.hasFocus():
             self.play_loop.click()
-        elif event.key() in (QtCore.Qt.Key_Left, QtCore.Qt.Key_Right) and not self.expression.hasFocus():
+        elif (
+            event.key() in (QtCore.Qt.Key_Left, QtCore.Qt.Key_Right)
+            and not self.expression.hasFocus()
+        ):
             self.play_loop.setChecked(False)
-            self.slider.setValue(self.slider.value() + (1 if event.key() == QtCore.Qt.Key_Right else -1))
+            self.slider.setValue(
+                self.slider.value() + (1 if event.key() == QtCore.Qt.Key_Right else -1)
+            )
         else:
             super().keyPressEvent(event)
 

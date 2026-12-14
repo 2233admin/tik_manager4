@@ -1,4 +1,4 @@
-"""Versioned local renders and camera playblasts. No farm or project-supplied commands."""
+"""Local, versioned renders and camera playblasts."""
 
 from fractions import Fraction
 import hashlib
@@ -23,9 +23,17 @@ ENGINES = {
         "eevee": "EEVEE",
         "workbench": "Workbench",
     },
-    ("blender", "Playblast"): {"material": "实体 · 材质色", "solid": "实体 · 灰模", "wire": "线框"},
+    ("blender", "Playblast"): {
+        "material": "实体 · 材质色",
+        "solid": "实体 · 灰模",
+        "wire": "线框",
+    },
     ("houdini", "Render"): {"karma": "Karma CPU"},
-    ("houdini", "Playblast"): {"smooth": "平滑着色", "flat": "平面着色", "wire": "线框"},
+    ("houdini", "Playblast"): {
+        "smooth": "平滑着色",
+        "flat": "平面着色",
+        "wire": "线框",
+    },
 }
 MANIFEST = ".tik-media.json"
 LIGHT_PASSES = {
@@ -48,8 +56,10 @@ def host_for(source):
 def description(spec):
     width, height = spec["size"]
     return (
-        f"{spec['name']}  ·  {spec['camera']}  ·  {spec.get('layer') or spec.get('node')}\n"
-        f"{width} × {height}  ·  {spec['fps']:g} fps  ·  F{spec['frames']}  ·  {FORMATS[spec['format']]}"
+        f"{spec['name']}  ·  {spec['camera']}  ·  "
+        f"{spec.get('layer') or spec.get('node')}\n"
+        f"{width} × {height}  ·  {spec['fps']:g} fps  ·  "
+        f"F{spec['frames']}  ·  {FORMATS[spec['format']]}"
     )
 
 
@@ -69,7 +79,9 @@ def validate(source, action, spec):
         if not isinstance(spec.get(key), str) or not spec[key].strip():
             raise ValueError(f"缺少出图设置 {key}")
     token(spec["name"])
-    if spec["engine"] not in ENGINES[host, action] or spec["format"] not in formats(host, action):
+    if spec["engine"] not in ENGINES[host, action] or spec["format"] not in formats(
+        host, action
+    ):
         raise ValueError("检查引擎或输出格式")
     size = spec.get("size")
     if (
@@ -90,7 +102,9 @@ def validate(source, action, spec):
             raise ValueError("请指定视图层")
     else:
         node = spec.get("node")
-        if not isinstance(node, str) or (node != "/obj" and not re.fullmatch(r"/stage/[^/]+", node)):
+        if not isinstance(node, str) or (
+            node != "/obj" and not re.fullmatch(r"/stage/[^/]+", node)
+        ):
             raise ValueError("请选择顶层 Solaris 输出或 /obj")
         if node == "/obj" and action == "Render":
             raise ValueError("Karma 渲染请选择 Solaris 输出")
@@ -109,7 +123,9 @@ def validate(source, action, spec):
         raise ValueError("声音和帧号仅用于 MP4 拍屏")
     if spec.get("stamp") and fps > 100:
         raise ValueError("烧录帧号支持最高 100 fps")
-    if spec.get("audio") and (host != "blender" or any(b - a != 1 for a, b in zip(numbers, numbers[1:]))):
+    if spec.get("audio") and (
+        host != "blender" or any(b - a != 1 for a, b in zip(numbers, numbers[1:]))
+    ):
         raise ValueError("音轨仅支持 Blender 连续帧段")
     return numbers
 
@@ -130,7 +146,10 @@ def layer_steps(spec):
         return [dict(spec)]
     if not layers or len(layers) != len(set(layers)):
         raise ValueError("未选中可用的视图层")
-    return [dict(spec, layer=layer, name=f"{spec['name']}_L{i:02d}") for i, layer in enumerate(layers, 1)]
+    return [
+        dict(spec, layer=layer, name=f"{spec['name']}_L{i:02d}")
+        for i, layer in enumerate(layers, 1)
+    ]
 
 
 def queue(manager, source, action, spec, comment="", index=None, version_up=False):
@@ -150,10 +169,14 @@ def queue(manager, source, action, spec, comment="", index=None, version_up=Fals
     records = []
     for item in steps:
         validate(src, action, item)
-        data = dict(source=key, action=action, media=item, comment=comment.strip(), enabled=True)
+        data = dict(
+            source=key, action=action, media=item, comment=comment.strip(), enabled=True
+        )
         manager.resolve(data)
         if item["name"].casefold() in taken:
-            raise ValueError(f"同名步骤 {item['name']} 已存在，请编辑该步骤或改用其他名称")
+            raise ValueError(
+                f"同名步骤 {item['name']} 已存在，请编辑该步骤或改用其他名称"
+            )
         records.append(data)
     updated = manager.rows.copy()
     if index is None:
@@ -178,18 +201,27 @@ def queue(manager, source, action, spec, comment="", index=None, version_up=Fals
 
 
 def signature(row):
-    payload = json.dumps([row["action"], row["media"], row.get("revision", 0)], sort_keys=True).encode()
+    payload = json.dumps(
+        [row["action"], row["media"], row.get("revision", 0)], sort_keys=True
+    ).encode()
     return hashlib.sha256(payload).hexdigest()
 
 
 def base_path(manager, work, row):
     role = "Review" if row["action"] == "Playblast" else "Render"
-    return manager.path(manager.folder(work.parent_task, role) / work.name / row["media"]["name"])
+    return manager.path(
+        manager.folder(work.parent_task, role) / work.name / row["media"]["name"]
+    )
 
 
 def next_folder(parent, reserved=()):
     highest = max(
-        (int(p.name[1:]) for p in parent.glob("v*") if re.fullmatch(r"v[0-9]+", p.name)), default=0
+        (
+            int(p.name[1:])
+            for p in parent.glob("v*")
+            if re.fullmatch(r"v[0-9]+", p.name)
+        ),
+        default=0,
     )
     target = parent / f"v{highest + 1:03d}"
     while target in reserved:
@@ -212,7 +244,11 @@ def state(manager, work, row, source, read_hash=None):
     if not row.get("output"):
         return "待执行"
     if row.get("output_spec") != signature(row):
-        return "已请求新版" if row.get("revision", 0) != row.get("completed_revision", 0) else "设置已修改"
+        return (
+            "已请求新版"
+            if row.get("revision", 0) != row.get("completed_revision", 0)
+            else "设置已修改"
+        )
     if any(manager.changed_dependencies(row)):
         return "外部依赖已变更"
     path = manager.path(row["output"])
@@ -230,7 +266,9 @@ def state(manager, work, row, source, read_hash=None):
         if path.stat().st_mtime_ns != row.get("output_stamp"):
             return "产物已变动"
         if row["media"]["format"] != "mp4":
-            expected = set(filenames(work, row, path.parent, frames(row["media"]["frames"])))
+            expected = set(
+                filenames(work, row, path.parent, frames(row["media"]["frames"]))
+            )
             expected.difference_update(p.name for p in path.parent.iterdir())
             if expected:
                 return "序列缺帧或已变动"
@@ -252,7 +290,14 @@ def ffmpeg_tool(name):
     # Run the binary directly when PATH points at a Scoop shim. Cancelling
     # QProcess must terminate the encoder too.
     if os.name == "nt" and Path(tool).parent.name.lower() == "shims":
-        binary = Path(tool).parents[1] / "apps" / "ffmpeg" / "current" / "bin" / (name + ".exe")
+        binary = (
+            Path(tool).parents[1]
+            / "apps"
+            / "ffmpeg"
+            / "current"
+            / "bin"
+            / (name + ".exe")
+        )
         if binary.is_file():
             return str(binary)
     return tool
@@ -305,7 +350,9 @@ def run_command(command, folder, runner, name):
             env[key] = env["TIK_ORIGINAL_" + key]
     code = runner(command, env, None, log)
     if code:
-        tail = log.read_bytes()[-1450:].decode("utf-8", "replace") if log.exists() else ""
+        tail = (
+            log.read_bytes()[-1450:].decode("utf-8", "replace") if log.exists() else ""
+        )
         raise RuntimeError(f"{name} 退出码 {code}\n{tail}")
     return log
 
@@ -334,14 +381,29 @@ def verify_image(path, size):
 
 
 def render_karma(folder, spec, numbers, runner):
-    """Run husk directly. Each batch has a bounded command line and one private product."""
+    """Run husk in batches to keep each command line bounded."""
     renderer = husk_tool()
     for start in range(0, len(numbers), 500):
-        batch = numbers[start : start + 500]
-        command = [renderer, "-R", "BRAY_HdKarma", "-r", *map(str, spec["size"]), "-c", spec["camera"]]
+        stop = start + 500
+        batch = numbers[start:stop]
+        command = [
+            renderer,
+            "-R",
+            "BRAY_HdKarma",
+            "-r",
+            *map(str, spec["size"]),
+            "-c",
+            spec["camera"],
+        ]
         if spec["samples"]:
             command += ["-p", str(spec["samples"])]
-        command += ["--frame-list", *map(str, batch), "-o", "beauty_$F4.exr", "render.usdc"]
+        command += [
+            "--frame-list",
+            *map(str, batch),
+            "-o",
+            "beauty_$F4.exr",
+            "render.usdc",
+        ]
         run_command(command, folder, runner, "Karma")
         for i, frame in enumerate(batch, start):
             (folder / f"beauty_{frame:04d}.exr").rename(folder / f"frame_{i:06d}.exr")
@@ -358,22 +420,26 @@ def write_stamp(folder, label, numbers, fps):
         hours, minutes = divmod(minutes, 60)
         return f"{hours}:{minutes:02d}:{hundredths // 100:02d}.{hundredths % 100:02d}"
 
-    header = """[Script Info]
-ScriptType: v4.00+
-PlayResY: 540
-PlayResX: 960
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Info,Arial,22,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,3,2,0,1,12,12,12,1
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
+    header = (
+        "[Script Info]\nScriptType: v4.00+\nPlayResY: 540\nPlayResX: 960\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, "
+        "OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, "
+        "ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
+        "MarginL, MarginR, MarginV, Encoding\n"
+        "Style: Info,Arial,22,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,"
+        "0,0,0,0,100,100,0,0,3,2,0,1,12,12,12,1\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, "
+        "Effect, Text\n"
+    )
     safe_label = re.sub(r"[^\w.-]", "_", label)
     with (folder / "stamp.ass").open("w", encoding="utf-8") as stream:
         stream.write(header)
         for i, frame in enumerate(numbers):
             stream.write(
-                f"Dialogue: 0,{at(i)},{at(i + 1)},Info,,0,0,0,,{safe_label}   F{frame}   {fps:g} fps\n"
+                f"Dialogue: 0,{at(i)},{at(i + 1)},Info,,0,0,0,,"
+                f"{safe_label}   F{frame}   {fps:g} fps\n"
             )
 
 
@@ -470,17 +536,24 @@ def spans(numbers):
 def capture(request, folder, runner):
     from tik_manager4.objects.scene_handoff import run_worker
 
-    if request["action"] != "Playblast" or host_for(Path(request["scene"])) != "houdini":
+    if (
+        request["action"] != "Playblast"
+        or host_for(Path(request["scene"])) != "houdini"
+    ):
         return run_worker(request, runner)
     report = None
     for start, batch in spans(request["numbers"]):
         with TemporaryDirectory(prefix="tik-frames-", dir=folder) as stage:
-            result = run_worker(dict(request, numbers=batch, media_folder=stage), runner)
+            result = run_worker(
+                dict(request, numbers=batch, media_folder=stage), runner
+            )
             if report is not None and report["dependencies"] != result["dependencies"]:
                 raise IOError("拍屏帧段之间的外部依赖发生变化")
             report = result
             for i in range(len(batch)):
-                (Path(stage) / f"frame_{i:06d}.png").rename(folder / f"frame_{start + i:06d}.png")
+                (Path(stage) / f"frame_{i:06d}.png").rename(
+                    folder / f"frame_{start + i:06d}.png"
+                )
     return report
 
 
@@ -505,7 +578,11 @@ def run(manager, work, version, source, row, checksum, comment, runner):
     with TemporaryDirectory(prefix="tik-frames-") as tmp:
         folder = Path(tmp)
         request = dict(
-            scene=str(source), action=row["action"], media=spec, numbers=numbers, media_folder=str(folder)
+            scene=str(source),
+            action=row["action"],
+            media=spec,
+            numbers=numbers,
+            media_folder=str(folder),
         )
         report = capture(request, folder, runner)
         if spec["engine"] == "karma":
@@ -545,12 +622,16 @@ def run(manager, work, version, source, row, checksum, comment, runner):
                 },
             )
             manifest = stage / MANIFEST
-            manifest.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+            manifest.write_text(
+                json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
             manifest_hash = digest(manifest)
             manager.check()
             if target.exists() or target.parent != base_path(manager, work, row):
                 raise FileExistsError("输出目录已被占用或模板已更改")
-            if digest(source) != checksum or any(manager.changed_dependencies({"media_info": report})):
+            if digest(source) != checksum or any(
+                manager.changed_dependencies({"media_info": report})
+            ):
                 raise IOError("场景或外部依赖发生改变，未登记本次输出")
             stage.rename(target)
         first = target / names[0]

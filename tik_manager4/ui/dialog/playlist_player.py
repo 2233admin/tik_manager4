@@ -47,9 +47,13 @@ class CutBar(W.QWidget):
             p.fillRect(rect, color)
             if right - x >= 27:
                 name = "空段" if ed.is_gap(item) else item.get("name") or "片段"
-                p.setPen((palette.highlightedText() if selected else palette.text()).color())
+                p.setPen(
+                    (palette.highlightedText() if selected else palette.text()).color()
+                )
                 text = p.fontMetrics().elidedText(name, Qt.ElideRight, right - x - 12)
-                p.drawText(rect.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, text)
+                p.drawText(
+                    rect.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft, text
+                )
         x = int((self.frame - start) * scale)
         p.fillRect(x, 15, 2, 39, palette.text())
         p.end()
@@ -58,7 +62,9 @@ class CutBar(W.QWidget):
         if self.parts and event.buttons() & Qt.LeftButton:
             a, b = self.parts[0][0], self.parts[-1][1]
             x = event.position().x() if hasattr(event, "position") else event.x()
-            self.scrub.emit(min(b - 1, max(a, a + int(x * (b - a) / max(1, self.width())))))
+            self.scrub.emit(
+                min(b - 1, max(a, a + int(x * (b - a) / max(1, self.width()))))
+            )
 
     mouseMoveEvent = mousePressEvent
 
@@ -175,12 +181,18 @@ class PlaylistPlayer(W.QWidget):
         _, _, item, src = self.parts[self.row]
         path = ed.media_path(item, self.manager.root, self.index)
         if path and path.is_file() and path.suffix.lower() in ed.MOVIES:
-            self.view.read_ahead.start(path, self.index, src.offset + src.duration - 1, src.fps)
+            self.view.read_ahead.start(
+                path, self.index, src.offset + src.duration - 1, src.fps
+            )
 
     def advance(self):
         if self.view.proc or not self.parts:
             return
-        if self.view.pixmap is None and not ed.is_gap(self.parts[self.row][2]) and self.visible_item():
+        if (
+            self.view.pixmap is None
+            and not ed.is_gap(self.parts[self.row][2])
+            and self.visible_item()
+        ):
             self.pause()
             return
         if self.slider.value() < self.slider.maximum():
@@ -220,7 +232,9 @@ class PlaylistPlayer(W.QWidget):
             self.task = self.owner.linked_task(item, path)
         v.items = [("Review", item.get("name", ""), path)]
         v.frame = source_frame(item, self.index)
-        self.counter.setText(f"时间线 {pos}  ·  {pos - a + 1}/{b - a}  ·  {self.rate:g} fps")
+        self.counter.setText(
+            f"时间线 {pos}  ·  {pos - a + 1}/{b - a}  ·  {self.rate:g} fps"
+        )
         if ed.is_gap(item) or not self.visible_item() or not path or not path.is_file():
             v.stop()
             v.pixmap = None
@@ -236,7 +250,11 @@ class PlaylistPlayer(W.QWidget):
             v.render()
             if changed and self.loop.isActive():
                 self.prime()
-            elif self.loop.isActive() and self.index > src.offset and (self.index - src.offset) % 220 == 0:
+            elif (
+                self.loop.isActive()
+                and self.index > src.offset
+                and (self.index - src.offset) % 220 == 0
+            ):
                 self.prime()
         if changed:
             self.changed.emit(row)

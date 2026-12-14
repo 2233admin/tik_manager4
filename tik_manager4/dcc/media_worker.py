@@ -79,7 +79,11 @@ def houdini_settings(info):
             choices[path] = stage_cameras(node, UsdGeom)
         except Exception as exc:
             issues.append(f"{path}: {exc}")
-    obj = [n.path() for n in hou.node("/obj").children() if n.type().name().split("::")[0] == "cam"]
+    obj = [
+        n.path()
+        for n in hou.node("/obj").children()
+        if n.type().name().split("::")[0] == "cam"
+    ]
     if obj:
         choices["/obj"] = obj
     return dict(current=int(hou.frame()), sources=choices, issues=issues)
@@ -108,7 +112,10 @@ def mute_file_outputs(scene):
             if node.type == "GROUP":
                 visit(node.node_tree)
 
-    visit(getattr(scene, "compositing_node_group", None) or getattr(scene, "node_tree", None))
+    visit(
+        getattr(scene, "compositing_node_group", None)
+        or getattr(scene, "node_tree", None)
+    )
 
 
 def configure_image(settings, fmt, playblast):
@@ -144,7 +151,9 @@ def capture_blender(scene, win, camera, spec):
         space.show_gizmo = False
         space.shading.type = "WIREFRAME" if spec["engine"] == "wire" else "SOLID"
         if space.shading.type == "SOLID":
-            space.shading.color_type = "MATERIAL" if spec["engine"] == "material" else "SINGLE"
+            space.shading.color_type = (
+                "MATERIAL" if spec["engine"] == "material" else "SINGLE"
+            )
             space.shading.light = "STUDIO"
             space.shading.show_cavity = True
         return bpy.ops.render.opengl(write_still=True, view_context=True)
@@ -181,11 +190,15 @@ def blender_output(req, folder, numbers):
         if marker.camera:
             marker.camera = None
     if not playblast:
-        engines = dict(cycles="CYCLES", eevee="BLENDER_EEVEE", workbench="BLENDER_WORKBENCH")
+        engines = dict(
+            cycles="CYCLES", eevee="BLENDER_EEVEE", workbench="BLENDER_WORKBENCH"
+        )
         if spec["engine"] in engines:
             render.engine = engines[spec["engine"]]
         if render.engine not in engines.values():
-            raise ValueError("Unsupported scene engine. Select Cycles, EEVEE or Workbench.")
+            raise ValueError(
+                "Unsupported scene engine. Select Cycles, EEVEE or Workbench."
+            )
         if render.engine == "CYCLES" and spec["samples"]:
             scene.cycles.samples = spec["samples"]
         for extra in spec.get("passes", []):
@@ -248,7 +261,10 @@ def houdini_output(req, folder, numbers):
         raise ValueError("Select a Solaris output or an object-level camera")
     camera = spec["camera"]
     if obj:
-        if not hou.node(camera) or hou.node(camera).type().name().split("::")[0] != "cam":
+        if (
+            not hou.node(camera)
+            or hou.node(camera).type().name().split("::")[0] != "cam"
+        ):
             raise ValueError("Selected camera no longer exists")
     elif camera not in stage_cameras(source, UsdGeom):
         raise ValueError("Selected USD camera no longer exists")
@@ -260,9 +276,14 @@ def houdini_output(req, folder, numbers):
         from pxr import Usd
         from runpy import run_path
 
-        export = run_path(str(Path(__file__).with_name("scene_worker.py")))["export_stage"]
+        export = run_path(str(Path(__file__).with_name("scene_worker.py")))[
+            "export_stage"
+        ]
         usd = folder / "render.usdc"
-        export(dict(kind="lop", key=source.path(), start=min(numbers), end=max(numbers)), usd)
+        export(
+            dict(kind="lop", key=source.path(), start=min(numbers), end=max(numbers)),
+            usd,
+        )
         stage = Usd.Stage.Open(str(usd))
         # Strip authored products/outputs from the temporary copy. husk writes
         # only the requested camera and beauty pass to our private location.
@@ -324,7 +345,11 @@ def execute(req, report, stamps):
         return report
     folder = Path(req["media_folder"]).resolve(strict=True)
     numbers = req["numbers"]
-    if not folder.name.startswith("tik-frames-") or any(folder.iterdir()) or not numbers:
+    if (
+        not folder.name.startswith("tik-frames-")
+        or any(folder.iterdir())
+        or not numbers
+    ):
         raise ValueError("Invalid frame staging directory")
     if abs(report["fps"] - req["media"]["fps"]) > 0.001:
         raise ValueError("Scene frame rate changed. Inspect again.")

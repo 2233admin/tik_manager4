@@ -39,7 +39,12 @@ def _check_stage(stage):
 
 def _timing(spec):
     first, last = spec["start_frame"], spec["end_frame"]
-    if not isinstance(first, int) or not isinstance(last, int) or first > last or not spec["fps"]:
+    if (
+        not isinstance(first, int)
+        or not isinstance(last, int)
+        or first > last
+        or not spec["fps"]
+    ):
         raise ValueError("请先设置镜头帧段和帧率")
     return first - spec["pre_handle"], last + spec["post_handle"], spec["fps"]
 
@@ -66,7 +71,8 @@ def _inspect(path, mode, spec):
         raise ValueError(f"{path.name} 未覆盖 {first}–{last}")
     if root.HasFramesPerSecond() or root.HasTimeCodesPerSecond():
         if not all(
-            math.isclose(n, fps) for n in (stage.GetTimeCodesPerSecond(), stage.GetFramesPerSecond())
+            math.isclose(n, fps)
+            for n in (stage.GetTimeCodesPerSecond(), stage.GetFramesPerSecond())
         ):
             raise ValueError(f"{path.name} 帧率与镜头 {fps} fps 不符")
     layers, assets, missing = UsdUtils.ComputeAllDependencies(str(path))
@@ -86,8 +92,14 @@ def _inspect(path, mode, spec):
         # Keep every ancestor transform, including animated camera rigs.
         for ancestor in cameras[0].GetPrefixes():
             parent = stage.GetPrimAtPath(ancestor.GetParentPath())
-            muted.extend(child.GetPath() for child in parent.GetChildren() if child.GetPath() != ancestor)
-        muted.extend(child.GetPath() for child in stage.GetPrimAtPath(cameras[0]).GetChildren())
+            muted.extend(
+                child.GetPath()
+                for child in parent.GetChildren()
+                if child.GetPath() != ancestor
+            )
+        muted.extend(
+            child.GetPath() for child in stage.GetPrimAtPath(cameras[0]).GetChildren()
+        )
     roots = [r for r in roots if r not in muted]
     if not roots:
         raise ValueError(f"{path.name} 没有可引用的根图元")
@@ -112,7 +124,11 @@ class Assembly:
         """Group by Tik work and element, keeping the publish number explicit."""
         groups = defaultdict(list)
         for work, pub, element, path in published_elements(self.task):
-            if element.get("bundled") or path.suffix.lower() not in (".usd", ".usda", ".usdc"):
+            if element.get("bundled") or path.suffix.lower() not in (
+                ".usd",
+                ".usda",
+                ".usdc",
+            ):
                 continue
             key = f"{work.id}/{element['type']}"
             groups[key].append(
@@ -124,7 +140,9 @@ class Assembly:
                     element=element["type"],
                     creator=pub.creator,
                     promoted=pub.is_promoted(),
-                    path=self.manager.path(path).relative_to(self.manager.root).as_posix(),
+                    path=self.manager.path(path)
+                    .relative_to(self.manager.root)
+                    .as_posix(),
                 )
             )
         return dict(groups)
@@ -144,8 +162,14 @@ class Assembly:
         return self.manager.path(self.folder / f"v{version:03d}")
 
     def read(self, version):
-        data = json.loads((self.directory(version) / "manifest.json").read_text(encoding="utf-8"))
-        if data["schema"] != SCHEMA or data["task"] != self.task.id or data["version"] != version:
+        data = json.loads(
+            (self.directory(version) / "manifest.json").read_text(encoding="utf-8")
+        )
+        if (
+            data["schema"] != SCHEMA
+            or data["task"] != self.task.id
+            or data["version"] != version
+        ):
             raise ValueError("组装清单与当前任务或版本不匹配")
         return data
 
@@ -162,7 +186,7 @@ class Assembly:
         return result
 
     def plan(self, picks):
-        """Resolve selections against this task, never against a path supplied by a UI."""
+        """Resolve selections against the current task."""
         if not picks:
             raise ValueError("请至少选择一个已发布的 USD")
         _timing(self.spec)
@@ -173,19 +197,24 @@ class Assembly:
             if key in seen or mode not in MODES:
                 raise ValueError("同一工作和类型只能选一个版本")
             seen.add(key)
-            entry = next((e for e in catalog.get(key, ()) if e["version"] == version), None)
+            entry = next(
+                (e for e in catalog.get(key, ()) if e["version"] == version), None
+            )
             if not entry:
                 raise ValueError(f"本任务没有该发布 · {key} v{version:03d}")
             info, deps = _inspect(self.manager.path(entry["path"]), mode, self.spec)
             if sources and (
-                info["axis"] != sources[0]["axis"] or not math.isclose(info["meters"], sources[0]["meters"])
+                info["axis"] != sources[0]["axis"]
+                or not math.isclose(info["meters"], sources[0]["meters"])
             ):
                 raise ValueError(f"{entry['work']} 轴向或长度单位与其他发布不符")
             camera_count += len(info["cameras"])
             sources.append(dict(entry, **info, mode=mode))
             dependencies.update(deps)
         if camera_count > 1:
-            raise ValueError(f"选中了 {camera_count} 台相机。只保留一个相机来源，其他选「排除相机」")
+            raise ValueError(
+                f"选中了 {camera_count} 台相机。只保留一个相机来源，其他选「排除相机」"
+            )
         return dict(
             schema=SCHEMA,
             task=self.task.id,
@@ -217,14 +246,16 @@ class Assembly:
             _metadata(layer.GetRootLayer(), plan["spec"], plan["axis"], plan["meters"])
             mounts = set()
             for item in entries:
-                mount = f"/Shot/{name}/" + Tf.MakeValidIdentifier(item["work"] + "_" + item["element"])
+                mount = f"/Shot/{name}/" + Tf.MakeValidIdentifier(
+                    item["work"] + "_" + item["element"]
+                )
                 if mount in mounts:
                     raise ValueError(f"图元名冲突 · {mount}")
                 mounts.add(mount)
                 path = self.manager.path(item["path"])
                 relative = _relative(path, layers)
                 for prim in item["roots"]:
-                    # Reference the root, not the camera leaf. Animated parent transforms matter.
+                    # Keep animated parent transforms by referencing the root.
                     entry = layer.DefinePrim(mount + prim)
                     entry.GetReferences().AddReference(relative, Sdf.Path(prim))
                 for prim in item["muted"]:
@@ -250,9 +281,11 @@ class Assembly:
                 meshes += 1
         if len(cameras) != data["camera_count"]:
             raise ValueError("合成相机数量与预检不符")
-        if (stage.GetStartTimeCode(), stage.GetEndTimeCode(), stage.GetTimeCodesPerSecond()) != _timing(
-            data["spec"]
-        ):
+        if (
+            stage.GetStartTimeCode(),
+            stage.GetEndTimeCode(),
+            stage.GetTimeCodesPerSecond(),
+        ) != _timing(data["spec"]):
             raise ValueError("合成的帧段或帧率不符")
         return dict(cameras=cameras, meshes=meshes)
 
@@ -330,7 +363,9 @@ class Assembly:
         Sdf, *_ = _usd()
         root = Sdf.Layer.CreateAnonymous(".usda")
         _metadata(root, data["spec"], data["axis"], data["meters"])
-        root.customLayerData = dict(schema=SCHEMA, tikTask=str(self.task.id), tikVersion=version)
+        root.customLayerData = dict(
+            schema=SCHEMA, tikTask=str(self.task.id), tikVersion=version
+        )
         root.subLayerPaths = [f"v{version:03d}/{self.filename}"]
         temp = self.folder / f".{uuid4().hex}.usda"
         lock = self.folder / ".tik-current.lock"
@@ -358,7 +393,9 @@ class Assembly:
             raise FileExistsError(f"文件已存在 · {destination.name}")
         directory = self.directory(version)
         files = {self.manager.path(k): v for k, v in data["dependencies"].items()}
-        files.update({self.manager.path(directory / k): v for k, v in data["layers"].items()})
+        files.update(
+            {self.manager.path(directory / k): v for k, v in data["layers"].items()}
+        )
         files[directory / "manifest.json"] = None
         with TemporaryDirectory(prefix="tik-shot-") as scratch:
             folder = Path(scratch).resolve()
@@ -370,14 +407,20 @@ class Assembly:
                     raise RuntimeError(f"打包时文件发生变化 · {source.name}")
             root = Sdf.Layer.CreateAnonymous(".usda")
             _metadata(root, data["spec"], data["axis"], data["meters"])
-            root.subLayerPaths = [(directory / self.filename).relative_to(self.manager.root).as_posix()]
+            root.subLayerPaths = [
+                (directory / self.filename).relative_to(self.manager.root).as_posix()
+            ]
             entry = folder / self.filename
             if entry.exists():
                 raise ValueError("入口名称与依赖文件冲突")
             root.Export(str(entry))
             layers, assets, missing = UsdUtils.ComputeAllDependencies(str(entry))
-            paths = [layer.realPath for layer in layers if layer.realPath] + list(assets)
-            if missing or any(not Path(p).resolve().is_relative_to(folder) for p in paths):
+            paths = [layer.realPath for layer in layers if layer.realPath] + list(
+                assets
+            )
+            if missing or any(
+                not Path(p).resolve().is_relative_to(folder) for p in paths
+            ):
                 raise ValueError("组装含缺失或指向包外的依赖，请先修正源发布中的路径")
             if self._readback(entry, data) != data["result"]:
                 raise ValueError("打包后的场景与组装清单不符")

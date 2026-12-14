@@ -156,7 +156,9 @@ class Plan(W.QDialog):
         self.resize(990, 445)
         layout = W.QVBoxLayout(self)
         self.table = W.QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["序号", "操作", "来源", "目标 / 预计路径", "状态"])
+        self.table.setHorizontalHeaderLabels(
+            ["序号", "操作", "来源", "目标 / 预计路径", "状态"]
+        )
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setColumnWidth(0, 55)
@@ -170,7 +172,9 @@ class Plan(W.QDialog):
             row = manager.rows[i]
             action = shot_outputs.ACTIONS.get(row["action"])
             if not action:
-                action = "发布" if row["action"] == "Publish" else "接收 → " + row["dest"]
+                action = (
+                    "发布" if row["action"] == "Publish" else "接收 → " + row["dest"]
+                )
             source = src.name if src else Path(row["source"]).name
             dest = dst.name if dst else "待解析"
             detail = str(src or row["source"]) + "\n→ " + str(dst or "待解析")
@@ -199,7 +203,9 @@ class Plan(W.QDialog):
         layout.addWidget(self.info)
         self.table.itemSelectionChanged.connect(self.details)
         self.table.selectRow(0)
-        label = W.QLabel(" / ".join(errors) if errors else f"预检通过   ·   {len(self.paths)} 步")
+        label = W.QLabel(
+            " / ".join(errors) if errors else f"预检通过   ·   {len(self.paths)} 步"
+        )
         label.setTextFormat(QtCore.Qt.PlainText)
         label.setWordWrap(True)
         layout.addWidget(label)

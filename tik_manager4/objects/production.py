@@ -1,4 +1,4 @@
-"""Project records for studio tools. Use Tik identities and its cross-process file lock."""
+"""Project records use Tik identities and the cross-process file lock."""
 
 from copy import deepcopy
 from datetime import date, datetime, timezone
@@ -44,8 +44,15 @@ class ProjectFile:
         self.file = (folder / filename).resolve()
         self.file.relative_to(folder)
         self.original = self.read()
-        self.data = json.loads(self.original) if self.original is not None else deepcopy(default)
-        if not isinstance(self.data, dict) or self.data.get("schema") != default["schema"]:
+        self.data = (
+            json.loads(self.original)
+            if self.original is not None
+            else deepcopy(default)
+        )
+        if (
+            not isinstance(self.data, dict)
+            or self.data.get("schema") != default["schema"]
+        ):
             raise ValueError(f"无法读取 {self.file.name} 的数据版本")
 
     @property
@@ -68,7 +75,9 @@ class ProjectFile:
 
     def commit(self, updated, level=1):
         self.check(level)
-        payload = json.dumps(updated, indent=2, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        payload = json.dumps(
+            updated, indent=2, ensure_ascii=False, allow_nan=False
+        ).encode("utf-8")
         self.file.parent.mkdir(parents=True, exist_ok=True)
         temp = self.file.with_suffix(f".{uuid4().hex}.tmp")
         with filelock.FileLock(str(self.file) + ".lock", timeout=3):
@@ -122,14 +131,22 @@ class Assignments(ProjectFile):
         if changes["artist"] and changes["artist"] not in self.users:
             raise ValueError("请在当前 Commons 中选择用户")
         try:
-            first, last = (date.fromisoformat(changes[k]) if changes[k] else None for k in ("start", "due"))
-            if any(dt and changes[key] != dt.isoformat() for dt, key in ((first, "start"), (last, "due"))):
+            first, last = (
+                date.fromisoformat(changes[k]) if changes[k] else None
+                for k in ("start", "due")
+            )
+            if any(
+                dt and changes[key] != dt.isoformat()
+                for dt, key in ((first, "start"), (last, "due"))
+            ):
                 raise ValueError
         except ValueError as error:
             raise ValueError("日期格式为 YYYY-MM-DD") from error
         if first and last and first > last:
             raise ValueError("截止日期早于开始日期")
-        item = edited["items"].setdefault(key, {"task": task.id, "category": category, "history": []})
+        item = edited["items"].setdefault(
+            key, {"task": task.id, "category": category, "history": []}
+        )
         event = dict(actor=self.user, time=timestamp(), status=status, **changes)
         if note.strip():
             event["note"] = note.strip()[:4000]
@@ -141,8 +158,15 @@ class Assignments(ProjectFile):
     def records(self, mine=False, status=None, overdue=False, today=None):
         today = (today or date.today()).isoformat()
         for key, item in self.data["items"].items():
-            if mine and item["artist"] != self.user or status and item["status"] != status:
+            if (
+                mine
+                and item["artist"] != self.user
+                or status
+                and item["status"] != status
+            ):
                 continue
-            late = bool(item["due"] and item["due"] < today and item["status"] != "已完成")
+            late = bool(
+                item["due"] and item["due"] < today and item["status"] != "已完成"
+            )
             if not overdue or late:
                 yield key, item, late

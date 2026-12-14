@@ -40,7 +40,8 @@ class CompareCanvas(W.QWidget):
             a, b = self.panel.views
             if a.frame != b.frame or not a.pixmap or not b.pixmap:
                 message = next(
-                    (v.image.text() for v in (a, b) if not v.pixmap and v.image.text()), "等待同帧画面…"
+                    (v.image.text() for v in (a, b) if not v.pixmap and v.image.text()),
+                    "等待同帧画面…",
                 )
                 painter.drawText(self.rect(), QtCore.Qt.AlignCenter, message)
                 return
@@ -48,7 +49,8 @@ class CompareCanvas(W.QWidget):
 
             def draw(pix):
                 bounds = QtCore.QRect(
-                    QtCore.QPoint(), pix.size().scaled(self.size(), QtCore.Qt.KeepAspectRatio)
+                    QtCore.QPoint(),
+                    pix.size().scaled(self.size(), QtCore.Qt.KeepAspectRatio),
                 )
                 bounds.moveCenter(self.rect().center())
                 painter.drawPixmap(bounds, pix)
@@ -64,11 +66,17 @@ class CompareCanvas(W.QWidget):
                 draw(b.pixmap)
                 painter.setOpacity(1)
                 painter.drawText(
-                    10, 20, f"A {100 - 100 * self.position:.0f}%    B {100 * self.position:.0f}%"
+                    10,
+                    20,
+                    f"A {100 - 100 * self.position:.0f}%    "
+                    f"B {100 * self.position:.0f}%",
                 )
                 return
             horizontal = mode == 3
-            x, y = round(self.width() * self.position), round(self.height() * self.position)
+            x, y = (
+                round(self.width() * self.position),
+                round(self.height() * self.position),
+            )
             painter.save()
             if horizontal:
                 painter.setClipRect(0, y, self.width(), self.height() - y)
@@ -86,7 +94,9 @@ class CompareCanvas(W.QWidget):
                 mark = QtCore.QRect(x - 28, 12, 56, 24)
             painter.fillRect(mark, self.palette().base())
             painter.drawRect(mark)
-            painter.drawText(mark, QtCore.Qt.AlignCenter, "A\nB" if horizontal else "A  ↔  B")
+            painter.drawText(
+                mark, QtCore.Qt.AlignCenter, "A\nB" if horizontal else "A  ↔  B"
+            )
         finally:
             painter.end()
 
@@ -126,7 +136,11 @@ class InspectImage(W.QGraphicsView):
         layout.addWidget(view, 1)
         bar = W.QHBoxLayout()
         bar.addWidget(
-            W.QLabel(f"{pixmap.width()} × {pixmap.height()}   ·   滚轮缩放，拖动平移，双击适配"), 1
+            W.QLabel(
+                f"{pixmap.width()} × {pixmap.height()}   ·   "
+                "滚轮缩放，拖动平移，双击适配"
+            ),
+            1,
         )
         bar.addWidget(button("适配", view.fit))
         bar.addWidget(button("1:1", view.resetTransform))

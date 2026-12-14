@@ -16,7 +16,7 @@ def same_path(left, right):
 
 
 def dependency_paths(paths):
-    """Include the layers and assets used by a referenced USD, even when its root is unchanged."""
+    """Include referenced USD layers and assets even if the root is unchanged."""
     files = set(paths)
     missing = {p for p in files if not Path(p).exists()}
     for name in list(files - missing):
@@ -26,7 +26,9 @@ def dependency_paths(paths):
         from pxr import UsdUtils
 
         layers, assets, unresolved = UsdUtils.ComputeAllDependencies(str(path))
-        files.update(str(Path(layer.realPath).resolve()) for layer in layers if layer.realPath)
+        files.update(
+            str(Path(layer.realPath).resolve()) for layer in layers if layer.realPath
+        )
         files.update(str(Path(asset).resolve()) for asset in assets)
         missing.update(f"{path.name} · {asset}" for asset in unresolved)
     return sorted(files), sorted(missing)
@@ -55,12 +57,15 @@ def export_with_dependencies(request, inspect, export):
 
 
 def build_scene(request):
-    """Construct only a fresh, private staging file. Never open or replace another scene."""
+    """Build a private staging file without opening an existing scene."""
     import re
     from math import ceil
 
     path = Path(request["scene"]).resolve()
-    if not re.fullmatch(r"TIKstage_[a-f0-9]{32}\.(blend|hip|hiplc)", path.name) or path.exists():
+    if (
+        not re.fullmatch(r"TIKstage_[a-f0-9]{32}\.(blend|hip|hiplc)", path.name)
+        or path.exists()
+    ):
         raise ValueError("Invalid new scene path")
     files = [Path(p).resolve(strict=True) for p in request["inputs"]]
     spec = request["build"]
@@ -82,7 +87,9 @@ def build_scene(request):
         s.frame_set(start)
         for src in files:
             relative = bpy.path.relpath(str(src), start=str(path.parent))
-            import_collection(dict(kind="new", name=src.stem.rsplit("_v", 1)[0]), src, relative)
+            import_collection(
+                dict(kind="new", name=src.stem.rsplit("_v", 1)[0]), src, relative
+            )
         cameras = [o for o in s.objects if o.type == "CAMERA"]
         if len(cameras) == 1:
             s.camera = cameras[0]
@@ -144,7 +151,10 @@ def inspect_usd(path, spec, fps):
         types[key] = types.get(key, 0) + 1
     if not types or (spec["kind"] == "camera" and not types.get("Camera")):
         raise ValueError("USD output has no selected data")
-    if (stage.GetStartTimeCode(), stage.GetEndTimeCode()) != (spec["start"], spec["end"]):
+    if (stage.GetStartTimeCode(), stage.GetEndTimeCode()) != (
+        spec["start"],
+        spec["end"],
+    ):
         raise ValueError("Exported USD has unexpected frame range")
     if abs(stage.GetTimeCodesPerSecond() - fps) > 0.001:
         raise ValueError("Exported USD has unexpected frame rate")
@@ -202,7 +212,10 @@ def export_stage(spec, target):
     node = hou.node(spec["key"])
     if not node or node.parent() != hou.node("/stage") or spec["kind"] != "lop":
         raise ValueError("Select a top-level Solaris output")
-    if node.type().category() != hou.lopNodeTypeCategory() or node.type().name() == "usd_rop":
+    if (
+        node.type().category() != hou.lopNodeTypeCategory()
+        or node.type().name() == "usd_rop"
+    ):
         raise ValueError("Not a LOP output")
     stage = node.stage()
     if not stage or node.errors() or stage.GetCompositionErrors():
@@ -242,12 +255,16 @@ def import_collection(request, src, relative):
                 for ob in owned
             )
         ):
-            raise RuntimeError("Collection contains untracked objects or external children")
+            raise RuntimeError(
+                "Collection contains untracked objects or external children"
+            )
         if s.camera in owned:
             active_name = s.camera.name
         # Reject external constraints, drivers and cross-scene references.
         permitted = set(owned) | {col, s}
-        if any(set(users) - permitted for users in bpy.data.user_map(subset=owned).values()):
+        if any(
+            set(users) - permitted for users in bpy.data.user_map(subset=owned).values()
+        ):
             raise RuntimeError("External data depends on the managed objects")
         for obj in owned:
             bpy.data.objects.remove(obj, do_unlink=True)
@@ -272,12 +289,16 @@ def import_collection(request, src, relative):
     if src.suffix.lower() == ".abc":
         result = bpy.ops.wm.alembic_import(filepath=str(src), set_frame_range=False)
     else:
-        result = bpy.ops.wm.usd_import(filepath=str(src), set_frame_range=False, import_usd_preview=True)
+        result = bpy.ops.wm.usd_import(
+            filepath=str(src), set_frame_range=False, import_usd_preview=True
+        )
     imported = [o for o in bpy.data.objects if o.as_pointer() not in existing]
     if "FINISHED" not in result or not imported:
         raise RuntimeError("No objects were imported")
     if active_name:
-        camera = next((o for o in imported if o.type == "CAMERA" and o.name == active_name), None)
+        camera = next(
+            (o for o in imported if o.type == "CAMERA" and o.name == active_name), None
+        )
         if not camera:
             raise RuntimeError("The updated product must preserve the active camera")
     for obj in imported:
@@ -303,20 +324,36 @@ def blender(request, scene, output):
     def inspect():
         s = bpy.context.scene
         refs = []
-        for kind, items in (("cache", bpy.data.cache_files), ("library", bpy.data.libraries)):
+        for kind, items in (
+            ("cache", bpy.data.cache_files),
+            ("library", bpy.data.libraries),
+        ):
             for item in items:
                 if getattr(item, "library", None) or getattr(item, "parent", None):
                     continue
                 if not item.filepath:
                     continue
                 path = Path(bpy.path.abspath(item.filepath)).resolve()
-                refs.append(dict(kind=kind, key=item.name, path=str(path), exists=path.exists()))
+                refs.append(
+                    dict(kind=kind, key=item.name, path=str(path), exists=path.exists())
+                )
         for col in bpy.data.collections:
             if col.library or not col.get("tik_input_path"):
                 continue
             path = Path(bpy.path.abspath(col["tik_input_path"])).resolve()
-            refs.append(dict(kind="collection", key=col.name, path=str(path), exists=path.exists()))
-        deps = {str(Path(p).resolve()) for p in bpy.utils.blend_paths(absolute=True, packed=False) if p}
+            refs.append(
+                dict(
+                    kind="collection",
+                    key=col.name,
+                    path=str(path),
+                    exists=path.exists(),
+                )
+            )
+        deps = {
+            str(Path(p).resolve())
+            for p in bpy.utils.blend_paths(absolute=True, packed=False)
+            if p
+        }
         exports = [("camera", o.name) for o in s.objects if o.type == "CAMERA"]
         exports += [
             ("collection", c.name)
@@ -365,7 +402,12 @@ def blender(request, scene, output):
     elif kind == "cache" and src.suffix.lower() in (".abc", ".usd", ".usdc", ".usda"):
         cache = bpy.data.cache_files[key]
         cache.filepath = relative
-    elif kind in ("collection", "new") and src.suffix.lower() in (".usda", ".usd", ".usdc", ".abc"):
+    elif kind in ("collection", "new") and src.suffix.lower() in (
+        ".usda",
+        ".usd",
+        ".usdc",
+        ".abc",
+    ):
         key, kind = import_collection(request, src, relative)
     else:
         raise ValueError("Unsupported Blender binding or product format")
@@ -374,7 +416,9 @@ def blender(request, scene, output):
     load(output)
     after = inspect()
     if not any(
-        r["kind"] == kind and same_path(r["path"], src) and (kind == "library" or r["key"] == key)
+        r["kind"] == kind
+        and same_path(r["path"], src)
+        and (kind == "library" or r["key"] == key)
         for r in after["refs"]
     ):
         raise RuntimeError("Blender reference did not survive reload")
@@ -411,11 +455,18 @@ def houdini(request, scene, output):
             for parm in node.parms():
                 if not (
                     parm.name() in ("file", "fileName")
-                    or (parm.name().startswith("filepath") and parm.name()[8:].isdigit())
+                    or (
+                        parm.name().startswith("filepath") and parm.name()[8:].isdigit()
+                    )
                 ):
                     continue
                 value = parm.evalAsString()
-                if not value or Path(value).suffix.lower() not in (".usdc", ".usd", ".usda", ".abc"):
+                if not value or Path(value).suffix.lower() not in (
+                    ".usdc",
+                    ".usd",
+                    ".usda",
+                    ".abc",
+                ):
                     continue
                 path = Path(value)
                 if not path.is_absolute():
@@ -436,7 +487,8 @@ def houdini(request, scene, output):
             [
                 ("lop", n.path())
                 for n in stage.children()
-                if n.type().category() == hou.lopNodeTypeCategory() and n.type().name() != "usd_rop"
+                if n.type().category() == hou.lopNodeTypeCategory()
+                and n.type().name() != "usd_rop"
             ]
             if stage
             else []
@@ -462,7 +514,9 @@ def houdini(request, scene, output):
         )
 
     def load(path):
-        hou.hipFile.load(str(path), suppress_save_prompt=True, ignore_load_warnings=False)
+        hou.hipFile.load(
+            str(path), suppress_save_prompt=True, ignore_load_warnings=False
+        )
         if not same_path(hou.hipFile.path(), path):
             raise RuntimeError("Houdini did not open the requested scene")
 
@@ -486,7 +540,11 @@ def houdini(request, scene, output):
         parm = hou.parm(request["key"])
         node = parm.node()
         old = Path(request["old"]).suffix.lower()
-        if parm.keyframes() or parm.isLocked() or not ((old in usd and ext in usd) or old == ext == ".abc"):
+        if (
+            parm.keyframes()
+            or parm.isLocked()
+            or not ((old in usd and ext in usd) or old == ext == ".abc")
+        ):
             raise ValueError("Houdini parameter is locked, animated or incompatible")
     relative = Path(os.path.relpath(src, scene.parent)).as_posix()
     parm.set("$HIP/" + relative)
@@ -556,6 +614,8 @@ if __name__ == "__main__":
         response = {"data": result}
     except Exception:
         response = {"error": traceback.format_exc()}
-    job.with_suffix(".result").write_text(json.dumps(response, ensure_ascii=False), encoding="utf-8")
+    job.with_suffix(".result").write_text(
+        json.dumps(response, ensure_ascii=False), encoding="utf-8"
+    )
     if viewport:
         media_module()["close_viewport"]()

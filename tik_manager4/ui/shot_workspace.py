@@ -15,8 +15,19 @@ class Workspace(W.QTabBar):
         self._sizes = None
         self.setExpanding(False)
         self.setDrawBase(False)
-        for text in ("项目浏览", "工作文件", "发布文件", "镜头组装", "媒体审片", "交接队列",
-                     "新建镜头", "场景状态", "素材库", "任务分派", "播放列表"):
+        for text in (
+            "项目浏览",
+            "工作文件",
+            "发布文件",
+            "镜头组装",
+            "媒体审片",
+            "交接队列",
+            "新建镜头",
+            "场景状态",
+            "素材库",
+            "任务分派",
+            "播放列表",
+        ):
             self.addTab(text)
         self.currentChanged.connect(self.select_page)
         host.tasks_mcv.task_view.item_selected.connect(self.select_task)
@@ -38,7 +49,9 @@ class Workspace(W.QTabBar):
             work, _ = self.host.tik.project.find_work_by_absolute_path(str(path))
             if work:
                 task = work.parent_task
-                if not self.host.jump_to_task(task.parent_sub.id, task.id, work.category):
+                if not self.host.jump_to_task(
+                    task.parent_sub.id, task.id, work.category
+                ):
                     self.host.status_bar.showMessage("当前工作未在项目树中找到", 5000)
                     return
                 self.setCurrentIndex(self.STATES)
@@ -73,7 +86,9 @@ class Workspace(W.QTabBar):
         if self._sizes:
             self.host.splitter.setSizes(self._sizes)
             self._sizes = None
-        self.host.work_buttons_frame.setVisible(self.host.buttons_visibility.isChecked())
+        self.host.work_buttons_frame.setVisible(
+            self.host.buttons_visibility.isChecked()
+        )
 
     def select_page(self, index):
         if not index:
@@ -115,7 +130,10 @@ class Workspace(W.QTabBar):
         if self.panel is None:
             return
         self.panel.set_task(task)
-        if self.currentIndex() in (self.LIBRARY, self.ASSIGNMENTS, self.PLAYLISTS) and self.detail:
+        if (
+            self.currentIndex() in (self.LIBRARY, self.ASSIGNMENTS, self.PLAYLISTS)
+            and self.detail
+        ):
             if hasattr(self.detail, "follow_task"):
                 self.detail.follow_task(task)
             return
@@ -128,10 +146,14 @@ class Workspace(W.QTabBar):
         panel, page = self.panel, self.currentIndex()
         task = panel.shots.currentData()
         panel.file_bar.setVisible(page in (self.WORK, self.QUEUE))
-        panel.task_bar.setVisible(page not in (self.CREATE, self.ASSIGNMENTS, self.PLAYLISTS, self.LIBRARY))
+        panel.task_bar.setVisible(
+            page not in (self.CREATE, self.ASSIGNMENTS, self.PLAYLISTS, self.LIBRARY)
+        )
         panel.message.clear()
         if page in (self.WORK, self.QUEUE, self.CREATE):
-            panel.tabs.setCurrentIndex({self.WORK: 1, self.QUEUE: 0, self.CREATE: 2}[page])
+            panel.tabs.setCurrentIndex(
+                {self.WORK: 1, self.QUEUE: 0, self.CREATE: 2}[page]
+            )
             return
         if page == self.ASSIGNMENTS:
             from tik_manager4.ui.dialog.assignments import AssignmentView
@@ -204,7 +226,9 @@ class Workspace(W.QTabBar):
         task = work.parent_task
         if not self.host.jump_to_task(task.parent_sub.id, task.id, work.category):
             return False
-        button = categories.publish_radio_button if element else categories.work_radio_button
+        button = (
+            categories.publish_radio_button if element else categories.work_radio_button
+        )
         if not button.isChecked():
             button.click()
         categories.refresh()

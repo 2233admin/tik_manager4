@@ -50,7 +50,11 @@ class Playlists(ProjectFile):
         edited = deepcopy(self.data)
         key = uuid4().hex
         edited["lists"][key] = dict(
-            timeline=data, creator=self.user, author=self.user, updated=timestamp(), revision=1
+            timeline=data,
+            creator=self.user,
+            author=self.user,
+            updated=timestamp(),
+            revision=1,
         )
         self.commit(edited)
         return key
@@ -83,7 +87,9 @@ class Playlists(ProjectFile):
         entry = edited["lists"][key]
         yield entry["timeline"]
         ed.validate(entry["timeline"])
-        entry.update(author=self.user, updated=timestamp(), revision=entry["revision"] + 1)
+        entry.update(
+            author=self.user, updated=timestamp(), revision=entry["revision"] + 1
+        )
         self.commit(edited)
 
     def rename(self, key, name):
@@ -117,7 +123,9 @@ class Playlists(ProjectFile):
 
     def insert_gap(self, key, index, frames):
         with self.cut(key) as children:
-            children.insert(index, instance(ed.gap(frames, ed.frame_rate(self.timeline(key)))))
+            children.insert(
+                index, instance(ed.gap(frames, ed.frame_rate(self.timeline(key))))
+            )
 
     def move(self, key, index, target):
         with self.cut(key) as children:
@@ -140,9 +148,15 @@ class Playlists(ProjectFile):
         with self.cut(key) as children:
             item = children[index]
             src = ed.timing(item)
-            if first < 0 or first > last or (not ed.is_gap(item) and last >= src.capacity):
+            if (
+                first < 0
+                or first > last
+                or (not ed.is_gap(item) and last >= src.capacity)
+            ):
                 raise ValueError("请检查入点、出点和媒体时长")
-            item["source_range"] = ed.span(first + src.origin, last - first + 1, src.fps)
+            item["source_range"] = ed.span(
+                first + src.origin, last - first + 1, src.fps
+            )
 
     def split(self, key, index, offset):
         with self.cut(key) as children:
@@ -152,7 +166,9 @@ class Playlists(ProjectFile):
                 raise ValueError("请将播放头移到片段内部")
             tail = instance(item)
             item["source_range"] = ed.span(src.origin + src.offset, offset, src.fps)
-            tail["source_range"] = ed.span(src.origin + src.offset + offset, src.duration - offset, src.fps)
+            tail["source_range"] = ed.span(
+                src.origin + src.offset + offset, src.duration - offset, src.fps
+            )
             children.insert(index + 1, tail)
 
     def review(self, key, track, index, status, note, frame):
@@ -180,7 +196,9 @@ class Playlists(ProjectFile):
         with self.edit(key) as timeline:
             item = timeline["tracks"]["children"][track]["children"][index]
             ref = ed.reference(item)
-            name = path.relative_to(self.root) if path.is_relative_to(self.root) else path
+            name = (
+                path.relative_to(self.root) if path.is_relative_to(self.root) else path
+            )
             if ref.get("OTIO_SCHEMA") == "ImageSequenceReference.1":
                 if not path.is_dir():
                     raise ValueError("请选择序列帧所在的目录")
@@ -190,7 +208,10 @@ class Playlists(ProjectFile):
                     if not source.is_file():
                         raise FileNotFoundError(f"序列缺帧 {source.name}")
                 return
-            if ed.is_gap(item) or ref.get("OTIO_SCHEMA") not in ("ExternalReference.1", "MissingReference.1"):
+            if ed.is_gap(item) or ref.get("OTIO_SCHEMA") not in (
+                "ExternalReference.1",
+                "MissingReference.1",
+            ):
                 raise ValueError("请选择可关联的媒体片段")
             if not path.is_file() or path.suffix.lower() not in ed.MOVIES | ed.STILLS:
                 raise ValueError("请指定视频或图片")

@@ -1,4 +1,4 @@
-"""Bounded, per-view movie read-ahead. The ordinary single-frame decoder is the fallback."""
+"""Bounded movie read-ahead with a single-frame fallback for each view."""
 
 from collections import OrderedDict
 

@@ -41,7 +41,11 @@ def inspect_layer(path, limit=5000):
     layers = []
     stack = stage.GetLayerStack(False)
     for layer in list(stack) + sorted(
-        (layer for layer in stage.GetUsedLayers() if layer not in stack and not layer.anonymous),
+        (
+            layer
+            for layer in stage.GetUsedLayers()
+            if layer not in stack and not layer.anonymous
+        ),
         key=lambda layer: layer.identifier,
     ):
         role = "根层" if layer == root else "子层" if layer in stack else "引用"
@@ -57,21 +61,28 @@ def inspect_layer(path, limit=5000):
         fps=stage.GetTimeCodesPerSecond()
         if root.HasTimeCodesPerSecond() or root.HasFramesPerSecond()
         else None,
-        axis=str(UsdGeom.GetStageUpAxis(stage)) if stage.HasAuthoredMetadata("upAxis") else None,
-        meters=UsdGeom.GetStageMetersPerUnit(stage) if stage.HasAuthoredMetadata("metersPerUnit") else None,
-        default_prim=str(stage.GetDefaultPrim().GetPath()) if stage.GetDefaultPrim() else "",
+        axis=str(UsdGeom.GetStageUpAxis(stage))
+        if stage.HasAuthoredMetadata("upAxis")
+        else None,
+        meters=UsdGeom.GetStageMetersPerUnit(stage)
+        if stage.HasAuthoredMetadata("metersPerUnit")
+        else None,
+        default_prim=str(stage.GetDefaultPrim().GetPath())
+        if stage.GetDefaultPrim()
+        else "",
         errors=[str(error) for error in stage.GetCompositionErrors()],
     )
 
 
 def alias_text(source, target):
-    """Use relative POSIX paths and copy stage-level metadata from the published root."""
+    """Copy stage metadata and write relative POSIX paths."""
     relative = Path(os.path.relpath(source, target.parent)).as_posix()
     try:
         from pxr import Sdf
     except ImportError:
         logging.getLogger(__name__).warning(
-            "OpenUSD unavailable: %s is a sublayer reference without root timing metadata", target
+            "OpenUSD unavailable: %s references a sublayer without root timing",
+            target,
         )
         if "@" in relative:
             raise ValueError("USD paths containing @ require OpenUSD")

@@ -15,7 +15,11 @@ def capabilities(dcc):
         ("宿主菜单", dcc.extensions),
         ("项目管理", management.ui_extensions),
     ):
-        yield name, f"已注册 {len(plugins)}", "、".join(sorted(plugins)) or "当前宿主无此类插件"
+        yield (
+            name,
+            f"已注册 {len(plugins)}",
+            "、".join(sorted(plugins)) or "当前宿主无此类插件",
+        )
 
     try:
         from pxr import Usd, UsdGeom
@@ -28,7 +32,11 @@ def capabilities(dcc):
         ("Houdini", lambda: executable("hython"), "设置 TIK_HYTHON_EXE"),
         ("Karma", shot_outputs.husk_tool, "检查 Houdini 安装目录中的 husk"),
         ("视频编码", lambda: shot_outputs.ffmpeg_tool("ffmpeg"), "将 ffmpeg 加入 PATH"),
-        ("视频信息", lambda: shot_outputs.ffmpeg_tool("ffprobe"), "将 ffprobe 加入 PATH"),
+        (
+            "视频信息",
+            lambda: shot_outputs.ffmpeg_tool("ffprobe"),
+            "将 ffprobe 加入 PATH",
+        ),
     ):
         try:
             path = lookup()
@@ -45,11 +53,16 @@ def capabilities(dcc):
     yield "剪辑时间线", "可用", "本地 OTIO 文件读写，含直切、空段、音视频轨和图像序列"
     if dcc.name.lower() == "blender":
         import bpy
+
         try:
             for op in (bpy.ops.wm.otio_import, bpy.ops.wm.otio_export):
                 op.get_rna_type()
         except (AttributeError, RuntimeError):
-            yield "剪辑场景", "未找到", "当前 Blender 缺少原生 OTIO 操作，可通过文件交换"
+            yield (
+                "剪辑场景",
+                "未找到",
+                "当前 Blender 缺少原生 OTIO 操作，可通过文件交换",
+            )
         else:
             yield "剪辑场景", "已注册", "在播放列表的 OTIO 菜单创建新场景或读取当前剪辑"
 
@@ -71,7 +84,11 @@ class Capabilities(W.QDialog):
         row = W.QHBoxLayout()
         row.addWidget(W.QLabel(f"当前宿主  {self.dcc.name}     Qt {QtCore.qVersion()}"))
         row.addStretch()
-        for text, slot in (("复制所选", self.copy), ("重新检查", self.refresh), ("关闭", self.accept)):
+        for text, slot in (
+            ("复制所选", self.copy),
+            ("重新检查", self.refresh),
+            ("关闭", self.accept),
+        ):
             button = TikButton(text=text)
             button.clicked.connect(slot)
             row.addWidget(button)
@@ -93,5 +110,8 @@ class Capabilities(W.QDialog):
         rows = sorted({item.row() for item in self.table.selectedItems()})
         if rows:
             W.QApplication.clipboard().setText(
-                "\n".join("\t".join(self.table.item(i, j).text() for j in range(3)) for i in rows)
+                "\n".join(
+                    "\t".join(self.table.item(i, j).text() for j in range(3))
+                    for i in rows
+                )
             )

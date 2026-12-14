@@ -47,7 +47,12 @@ def read_header(path):
             while field:
                 kind = name()
                 value = read(struct.unpack("<I", read(4))[0])
-                if field == b"dataWindow" and kind == b"box2i" and len(value) == 16 and not part:
+                if (
+                    field == b"dataWindow"
+                    and kind == b"box2i"
+                    and len(value) == 16
+                    and not part
+                ):
                     x, y, right, top = struct.unpack("<4i", value)
                     size = [right - x + 1, top - y + 1]
                 if field == b"colorInteropID" and not part:
@@ -58,7 +63,9 @@ def read_header(path):
                         end = value.index(b"\0", pos)
                         if end + 17 > len(value):
                             raise ValueError("Truncated EXR channel")
-                        key, _, color = value[pos:end].decode("utf-8", "replace").rpartition(".")
+                        key, _, color = (
+                            value[pos:end].decode("utf-8", "replace").rpartition(".")
+                        )
                         channels.setdefault(key, set()).add(color)
                         pos = end + 17
                 field = name()
@@ -84,7 +91,9 @@ def tools():
         decoder = None
     if not decoder:
         try:
-            tool = executable("hython").with_name("hoiiotool.exe" if os.name == "nt" else "hoiiotool")
+            tool = executable("hython").with_name(
+                "hoiiotool.exe" if os.name == "nt" else "hoiiotool"
+            )
             if tool.is_file():
                 decoder = str(tool)
         except FileNotFoundError:
@@ -121,9 +130,13 @@ def preview(path, target, header, index, view=""):
         if not config or view not in ("AgX", "Standard") or space not in COLOR_SPACES:
             raise ValueError("无法应用指定显示变换")
         command.extend(("--colorconfig", str(config)))
-    command.extend((str(path), "--subimage", str(part), "--ch", channels, "--chnames", "R,G,B"))
+    command.extend(
+        (str(path), "--subimage", str(part), "--ch", channels, "--chnames", "R,G,B")
+    )
     if size[0] > 1600 or size[1] > 900:
-        command.extend(("--resize", "1600x0" if size[0] * 9 > size[1] * 16 else "0x900"))
+        command.extend(
+            ("--resize", "1600x0" if size[0] * 9 > size[1] * 16 else "0x900")
+        )
     if view:
         command.extend((f"--ociodisplay:from={space}", "sRGB", view))
     command.extend(("-d", "uint8", "--eraseattrib", ".*", "-o", str(target)))

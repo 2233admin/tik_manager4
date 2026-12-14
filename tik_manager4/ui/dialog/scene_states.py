@@ -22,7 +22,9 @@ class SceneStatesView(W.QWidget):
         self.dcc = owner.workspace.host.tik.dcc
         layout = W.QVBoxLayout(self)
         self.scenes = W.QComboBox()
-        self.scenes.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.scenes.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.scenes.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Fixed)
         self.scenes.setMinimumWidth(180)
         self.origin = W.QLabel()
@@ -59,7 +61,9 @@ class SceneStatesView(W.QWidget):
             self.embed_btn,
         )
         self.tree = W.QTreeWidget()
-        self.tree.setHeaderLabels(["步骤", "对象 / 媒体", "发布版本 / 帧段", "状态", "备注"])
+        self.tree.setHeaderLabels(
+            ["步骤", "对象 / 媒体", "发布版本 / 帧段", "状态", "备注"]
+        )
         self.tree.setAlternatingRowColors(True)
         self.tree.setSelectionMode(W.QAbstractItemView.ExtendedSelection)
         self.tree.setUniformRowHeights(True)
@@ -78,7 +82,10 @@ class SceneStatesView(W.QWidget):
             "编辑…",
             [
                 ("重命名", lambda: self.text_edit("label", "步骤名称")),
-                ("设置分组", lambda: self.text_edit("folder", "分组名称，留空移出分组")),
+                (
+                    "设置分组",
+                    lambda: self.text_edit("folder", "分组名称，留空移出分组"),
+                ),
                 ("步骤备注", lambda: self.text_edit("comment", "执行时优先使用此备注")),
                 ("启用所选", lambda: self.edit("enabled", True)),
                 ("停用所选", lambda: self.edit("enabled", False)),
@@ -111,7 +118,9 @@ class SceneStatesView(W.QWidget):
         control = button(name, lambda: None)
         menu = W.QMenu(control)
         for text, action in commands:
-            menu.addAction(text).triggered.connect(lambda checked=False, fn=action: self.owner.safe(fn))
+            menu.addAction(text).triggered.connect(
+                lambda checked=False, fn=action: self.owner.safe(fn)
+            )
         control.setMenu(menu)
         return control
 
@@ -148,7 +157,9 @@ class SceneStatesView(W.QWidget):
             return
         self.owner.files.setCurrentIndex(self.owner.files.findData(path))
         try:
-            self.model = SceneStates(ShotStates(self.owner.manager.project), path, self.dcc)
+            self.model = SceneStates(
+                ShotStates(self.owner.manager.project), path, self.dcc
+            )
             self.fill()
             self.body.setEnabled(True)
         except Exception as exc:
@@ -163,7 +174,8 @@ class SceneStatesView(W.QWidget):
             self.embed_btn.setEnabled(self.model.active)
             self.live.setEnabled(self.model.active)
             sections = {
-                kind: W.QTreeWidgetItem(self.tree, [name]) for kind, name in ((True, "导入"), (False, "导出"))
+                kind: W.QTreeWidgetItem(self.tree, [name])
+                for kind, name in ((True, "导入"), (False, "导出"))
             }
             folders = {}
             for i, row in enumerate(self.model.rows):
@@ -178,18 +190,28 @@ class SceneStatesView(W.QWidget):
                 policy = row.get("policy", "latest")
                 name = "USD 导出" if row.get("export") else KINDS[row["action"]]
                 if kind:
-                    detail = {"latest": "跟随最新", "promoted": "跟随 Promote"}.get(policy, f"锁定 v{policy}")
+                    detail = {"latest": "跟随最新", "promoted": "跟随 Promote"}.get(
+                        policy, f"锁定 v{policy}"
+                    )
                     try:
                         _, n, _ = self.model.plan(row)
                         detail += f"  ·  v{n:03d}" if isinstance(policy, str) else ""
                     except (OSError, ValueError):
                         pass
-                    target = Path(row["source"]).stem + " · " + row.get("element", "snapshot")
+                    target = (
+                        Path(row["source"]).stem
+                        + " · "
+                        + row.get("element", "snapshot")
+                    )
                 else:
                     detail = spec.get("frames") or (
-                        f"{spec['start']} – {spec['end']}" if spec else f"v{self.model.version:03d}"
+                        f"{spec['start']} – {spec['end']}"
+                        if spec
+                        else f"v{self.model.version:03d}"
                     )
-                    target = spec.get("name") or spec.get("key") or self.model.scene.name
+                    target = (
+                        spec.get("name") or spec.get("key") or self.model.scene.name
+                    )
                 item = W.QTreeWidgetItem(
                     node,
                     [
@@ -208,7 +230,9 @@ class SceneStatesView(W.QWidget):
                     item.setSelected(True)
             for node in (*sections.values(), *folders.values()):
                 if node.childCount():
-                    node.setFlags(node.flags() | Qt.ItemIsAutoTristate | Qt.ItemIsUserCheckable)
+                    node.setFlags(
+                        node.flags() | Qt.ItemIsAutoTristate | Qt.ItemIsUserCheckable
+                    )
                 node.setExpanded(True)
         finally:
             self.tree.blockSignals(False)
@@ -219,7 +243,11 @@ class SceneStatesView(W.QWidget):
         index = node.data(0, Qt.UserRole)
         if index is not None:
             return {index}
-        return {i for n in range(node.childCount()) for i in SceneStatesView.indices(node.child(n))}
+        return {
+            i
+            for n in range(node.childCount())
+            for i in SceneStatesView.indices(node.child(n))
+        }
 
     def selected(self):
         indices = {i for item in self.tree.selectedItems() for i in self.indices(item)}
@@ -240,7 +268,8 @@ class SceneStatesView(W.QWidget):
             indices = self.selected()
         except ValueError:
             indices = []
-        msg = f"已启用 {sum(bool(r['enabled']) for r in self.model.rows)} 项  ·  导入步骤先接收文件，载入场景请用「导入宿主」"
+        enabled = sum(bool(r["enabled"]) for r in self.model.rows)
+        msg = f"已启用 {enabled} 项  ·  导入步骤先接收文件，载入场景请用「导入宿主」"
         if len(indices) == 1:
             row = self.model.rows[indices[0]]
             msg = row.get("output", row["source"])
@@ -267,7 +296,9 @@ class SceneStatesView(W.QWidget):
             if index is not None:
                 checks[index] = item.checkState(0) == Qt.Checked
             it += 1
-        if self.model and any(self.model.rows[i]["enabled"] != v for i, v in checks.items()):
+        if self.model and any(
+            self.model.rows[i]["enabled"] != v for i, v in checks.items()
+        ):
             try:
                 self.model.enable(checks)
                 self.owner.message.clear()
@@ -304,14 +335,18 @@ class SceneStatesView(W.QWidget):
 
     def text_edit(self, key, prompt):
         row = self.model.rows[self.selected()[0]]
-        value, ok = W.QInputDialog.getText(self, "编辑状态", prompt, W.QLineEdit.Normal, row.get(key, ""))
+        value, ok = W.QInputDialog.getText(
+            self, "编辑状态", prompt, W.QLineEdit.Normal, row.get(key, "")
+        )
         if ok:
             self.edit(key, value)
 
     def remove(self):
         count = len(self.selected())
         if (
-            W.QMessageBox.question(self, "移除步骤", f"从本版本移除 {count} 项？磁盘文件将保留。")
+            W.QMessageBox.question(
+                self, "移除步骤", f"从本版本移除 {count} 项？磁盘文件将保留。"
+            )
             == W.QMessageBox.Yes
         ):
             self.edit("delete")
@@ -329,7 +364,10 @@ class SceneStatesView(W.QWidget):
         picks = list(self.model.products())
         if not picks:
             raise ValueError("当前任务尚无可接收的发布")
-        names = [f"{Path(src).stem}  ·  {ext}  ·  v{n:03d}  ·  {path.name}" for src, n, ext, path in picks]
+        names = [
+            f"{Path(src).stem}  ·  {ext}  ·  v{n:03d}  ·  {path.name}"
+            for src, n, ext, path in picks
+        ]
         name, ok = W.QInputDialog.getItem(self, "添加导入", "发布版本", names, 0, False)
         if ok:
             self.model.add_input(picks[names.index(name)])
@@ -348,7 +386,9 @@ class SceneStatesView(W.QWidget):
             values = list(options.values())
             current = row.get("policy", "latest")
             pos = values.index(current) if current in values else 0
-            name, ok = W.QInputDialog.getItem(self, "接收版本", work.name, list(options), pos, False)
+            name, ok = W.QInputDialog.getItem(
+                self, "接收版本", work.name, list(options), pos, False
+            )
             if ok:
                 self.edit("policy", options[name])
         elif row.get("export"):
@@ -358,7 +398,9 @@ class SceneStatesView(W.QWidget):
 
     def output(self, action, index=None):
         source = self.model.scene
-        report = jobs.inspect(self.model, source, runner=lambda *args: run_process(self, *args))
+        report = jobs.inspect(
+            self.model, source, runner=lambda *args: run_process(self, *args)
+        )
         if Output(self.model, source, action, report, index, self).exec_():
             self.fill()
 
@@ -387,11 +429,17 @@ class SceneStatesView(W.QWidget):
 
     def execute(self, selection=False):
         only = self.selected() if selection else None
-        count = sum(row["enabled"] for i, row in enumerate(self.model.rows) if only is None or i in only)
+        count = sum(
+            row["enabled"]
+            for i, row in enumerate(self.model.rows)
+            if only is None or i in only
+        )
         if not count:
             raise ValueError("没有启用的步骤")
         if (
-            W.QMessageBox.question(self, "执行状态", f"执行 {self.model.scene.name} 的 {count} 项步骤？")
+            W.QMessageBox.question(
+                self, "执行状态", f"执行 {self.model.scene.name} 的 {count} 项步骤？"
+            )
             != W.QMessageBox.Yes
         ):
             return
@@ -414,11 +462,14 @@ class SceneStatesView(W.QWidget):
     def restore(self, mode):
         if (
             self.model.rows
-            and W.QMessageBox.question(self, "恢复状态", "替换当前版本的步骤？工作文件和产物将保留。")
+            and W.QMessageBox.question(
+                self, "恢复状态", "替换当前版本的步骤？工作文件和产物将保留。"
+            )
             != W.QMessageBox.Yes
         ):
             return
         self.model.restore(
-            ShotStates(self.owner.manager.project) if mode == "queue" else None, embedded=mode == "embedded"
+            ShotStates(self.owner.manager.project) if mode == "queue" else None,
+            embedded=mode == "embedded",
         )
         self.fill()

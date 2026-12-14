@@ -43,7 +43,12 @@ class TaskFinder(W.QDialog):
             for task in sub.tasks.values():
                 title = f"{sub.path or project.name} / {task.name}"
                 self.entries.append(
-                    (title, (title + " " + " ".join(task.categories)).casefold(), sub.id, task.id)
+                    (
+                        title,
+                        (title + " " + " ".join(task.categories)).casefold(),
+                        sub.id,
+                        task.id,
+                    )
                 )
         self.entries.sort(key=lambda e: e[0])
         self.search.textChanged.connect(self.filter_tasks)
@@ -84,7 +89,9 @@ class Products(W.QDialog):
         self.latest = W.QCheckBox("每种文件只看最新版")
         parent.line(layout, self.department, self.search, self.latest)
         self.table = W.QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["工作", "发布版", "类型", "发布人", "文件", "备注"])
+        self.table.setHorizontalHeaderLabels(
+            ["工作", "发布版", "类型", "发布人", "文件", "备注"]
+        )
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
@@ -143,7 +150,9 @@ class Products(W.QDialog):
     def locate(self):
         if self.current():
             work, pub, element = self.records[self.table.currentRow()]
-            return self.owner.workspace.locate(work, pub.version, element=element["type"])
+            return self.owner.workspace.locate(
+                work, pub.version, element=element["type"]
+            )
 
     def reject(self):
         if self.owner.workspace:
@@ -166,7 +175,11 @@ class Products(W.QDialog):
             source = work.get_abs_project_path(version.scene_path)
             owner = self.owner
             owner.manager.queue(
-                source, "Input", self.dest.currentText(), element=element["type"], policy=pub.version
+                source,
+                "Input",
+                self.dest.currentText(),
+                element=element["type"],
+                policy=pub.version,
             )
             owner.kind.setCurrentIndex(0)
             owner.refresh()
@@ -179,12 +192,19 @@ class Products(W.QDialog):
 
     def filter_items(self, text=None):
         hits, seen = [], set()
-        words = (text if isinstance(text, str) else self.search.text()).casefold().split()
+        words = (
+            (text if isinstance(text, str) else self.search.text()).casefold().split()
+        )
         for i, (work, _, element) in enumerate(self.records):
             data = " ".join(self.table.item(i, j).text() for j in range(6)).casefold()
             key = (work.id, element["type"])
-            match = (not self.latest.isChecked() or key not in seen) and all(word in data for word in words)
-            if self.department.currentIndex() and work.category != self.department.currentText():
+            match = (not self.latest.isChecked() or key not in seen) and all(
+                word in data for word in words
+            )
+            if (
+                self.department.currentIndex()
+                and work.category != self.department.currentText()
+            ):
                 match = False
             seen.add(key)
             self.table.setRowHidden(i, not match)
@@ -199,11 +219,15 @@ class Products(W.QDialog):
 
     def describe(self):
         path = self.current()
-        self.inspect_button.setEnabled(bool(path and path.is_file() and path.suffix.lower() in USD))
+        self.inspect_button.setEnabled(
+            bool(path and path.is_file() and path.suffix.lower() in USD)
+        )
         if path:
             note = self.table.item(self.table.currentRow(), 5).text()
             self.info.setText(
-                ("" if path.exists() else "文件缺失  ·  ") + str(path) + ("\n" + note if note else "")
+                ("" if path.exists() else "文件缺失  ·  ")
+                + str(path)
+                + ("\n" + note if note else "")
             )
         else:
             self.info.setText("无匹配的发布文件")
@@ -236,18 +260,26 @@ class StateManager(W.QDialog):
         self.setAcceptDrops(True)
         layout = W.QVBoxLayout(self)
         self.sequence, self.shot = W.QLineEdit("SQ01"), W.QLineEdit("SH001")
-        self.start, self.end, self.fps = W.QLineEdit("1"), W.QLineEdit("100"), W.QLineEdit("25")
+        self.start, self.end, self.fps = (
+            W.QLineEdit("1"),
+            W.QLineEdit("100"),
+            W.QLineEdit("25"),
+        )
         self.shots, self.files = W.QComboBox(), W.QComboBox()
         self.shots.setMinimumWidth(165)
         self.files.setMinimumWidth(190 if workspace else 400)
-        self.files.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.files.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.summary = W.QLabel()
         self.current_task = W.QLabel()
         self.current_task.setTextFormat(QtCore.Qt.PlainText)
         self.current_task.setMinimumWidth(100)
         self.current_task.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
         self.files.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Fixed)
-        self.shots.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.shots.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.task_bar = self.line(
             layout,
             "当前任务" if workspace else "当前镜头",
@@ -305,7 +337,15 @@ class StateManager(W.QDialog):
         self.width_input.setPlaceholderText("继承项目")
         self.height_input.setPlaceholderText("继承项目")
         self.line(
-            create, "宽", self.width_input, "高", self.height_input, "前预留", self.pre, "后预留", self.post
+            create,
+            "宽",
+            self.width_input,
+            "高",
+            self.height_input,
+            "前预留",
+            self.pre,
+            "后预留",
+            self.post,
         )
         create.addWidget(W.QLabel("工种"))
         self.departments = W.QListWidget()
@@ -328,7 +368,9 @@ class StateManager(W.QDialog):
             ("按镜头新建场景…", self.build),
         )
         self.work_search = W.QLineEdit()
-        self.work_search.setPlaceholderText("按工作名、工种、软件、创建者或版本说明查找")
+        self.work_search.setPlaceholderText(
+            "按工作名、工种、软件、创建者或版本说明查找"
+        )
         self.department = W.QComboBox()
         self.department.currentIndexChanged.connect(self.filter_works)
         self.latest_only = W.QCheckBox("每项只看最新版")
@@ -340,14 +382,18 @@ class StateManager(W.QDialog):
             ("在系统中打开所选文件", self.launch_work),
         )
         self.works = W.QTableWidget(0, 5)
-        self.works.setHorizontalHeaderLabels(["工作文件", "工种", "软件", "创建者", "版本说明"])
+        self.works.setHorizontalHeaderLabels(
+            ["工作文件", "工种", "软件", "创建者", "版本说明"]
+        )
         self.works.horizontalHeader().setStretchLastSection(True)
         self.works.setColumnWidth(0, 345)
         self.works.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.works.setSelectionMode(W.QAbstractItemView.SingleSelection)
         self.works.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.works.currentCellChanged.connect(self.select_work_row)
-        self.works.cellDoubleClicked.connect(lambda row, col: self.safe(self.launch_work))
+        self.works.cellDoubleClicked.connect(
+            lambda row, col: self.safe(self.launch_work)
+        )
         self.work_search.textChanged.connect(self.filter_works)
         self.latest_only.toggled.connect(self.filter_works)
         self.files.currentIndexChanged.connect(self.select_file)
@@ -422,7 +468,9 @@ class StateManager(W.QDialog):
         self.table.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.step_menu)
         self.table.itemSelectionChanged.connect(self.update_actions)
-        self.table.cellDoubleClicked.connect(lambda row, col: self.safe(lambda: self.reveal(row)))
+        self.table.cellDoubleClicked.connect(
+            lambda row, col: self.safe(lambda: self.reveal(row))
+        )
         self.table.cellClicked.connect(self.follow_source)
         self.shots.currentIndexChanged.connect(self.select_shot)
         self.scope.currentIndexChanged.connect(self.filter_rows)
@@ -434,7 +482,9 @@ class StateManager(W.QDialog):
 
     def show_tab(self, index):
         if self.workspace:
-            self.workspace.setCurrentIndex((self.workspace.QUEUE, self.workspace.WORK)[index])
+            self.workspace.setCurrentIndex(
+                (self.workspace.QUEUE, self.workspace.WORK)[index]
+            )
         else:
             self.tabs.setCurrentIndex(index)
 
@@ -449,7 +499,9 @@ class StateManager(W.QDialog):
         control.setAutoDefault(False)
         menu = W.QMenu(control)
         for label, callback in entries:
-            menu.addAction(label).triggered.connect(lambda checked=False, fn=callback: self.safe(fn))
+            menu.addAction(label).triggered.connect(
+                lambda checked=False, fn=callback: self.safe(fn)
+            )
         control.setMenu(menu)
         return control
 
@@ -477,10 +529,14 @@ class StateManager(W.QDialog):
 
     def update_actions(self):
         index = self.table.currentRow()
-        valid = 0 <= index < len(self.manager.rows) and not self.table.isRowHidden(index)
+        valid = 0 <= index < len(self.manager.rows) and not self.table.isRowHidden(
+            index
+        )
         row = self.manager.rows[index] if valid else {}
         output = row.get("action") in jobs.ACTIONS
-        title = {"Input": "接收版本", "Publish": "步骤备注"}.get(row.get("action"), "编辑步骤")
+        title = {"Input": "接收版本", "Publish": "步骤备注"}.get(
+            row.get("action"), "编辑步骤"
+        )
         self.configure.setText("出图设置" if output else title)
         self.configure.setEnabled(valid)
         self.steps.setEnabled(valid)
@@ -510,7 +566,9 @@ class StateManager(W.QDialog):
 
     def select_file(self, index):
         suffix = Path(self.files.currentData() or "").suffix.lower()
-        self.inspect_button.setText("检查 USD 结构" if suffix in USD else "检查场景与引用")
+        self.inspect_button.setText(
+            "检查 USD 结构" if suffix in USD else "检查场景与引用"
+        )
         self.inspect_button.setEnabled(suffix in USD or suffix in HOSTS)
         self.files.setToolTip(self.files.currentData() or "")
         if index > 0:
@@ -540,7 +598,9 @@ class StateManager(W.QDialog):
         for i in range(self.works.rowCount()):
             key = Path(self.files.itemData(i + 1)).parent
             data = " ".join(self.works.item(i, j).text() for j in range(5)).casefold()
-            match = (not self.latest_only.isChecked() or key not in seen) and all(w in data for w in words)
+            match = (not self.latest_only.isChecked() or key not in seen) and all(
+                w in data for w in words
+            )
             if (
                 self.department.currentIndex() > 0
                 and self.works.item(i, 1).text() != self.department.currentText()
@@ -556,18 +616,26 @@ class StateManager(W.QDialog):
     def filter_rows(self, *_):
         task = self.shots.currentData()
         prefix = self.manager.folder(task) if task else None
-        action = ("", "Input", "Publish", "Render", "Playblast")[self.kind.currentIndex()]
+        action = ("", "Input", "Publish", "Render", "Playblast")[
+            self.kind.currentIndex()
+        ]
         for i, row in enumerate(self.manager.rows):
             matches = self.scope.currentIndex() or (
                 prefix and prefix in self.manager.path(row["source"]).parents
             )
-            self.table.setRowHidden(i, not matches or bool(action and row["action"] != action))
-        if self.table.currentRow() >= 0 and self.table.isRowHidden(self.table.currentRow()):
+            self.table.setRowHidden(
+                i, not matches or bool(action and row["action"] != action)
+            )
+        if self.table.currentRow() >= 0 and self.table.isRowHidden(
+            self.table.currentRow()
+        ):
             self.table.setCurrentCell(-1, -1)
         self.update_actions()
 
     def visible(self):
-        return {i for i in range(self.table.rowCount()) if not self.table.isRowHidden(i)}
+        return {
+            i for i in range(self.table.rowCount()) if not self.table.isRowHidden(i)
+        }
 
     def settings(self):
         if ShotSettings(self.task(), self).exec_():
@@ -595,7 +663,9 @@ class StateManager(W.QDialog):
             self.message.setText("USD 导出已加入队列")
         if dialog.new_file:
             self.reload_all()
-            self.files.setCurrentIndex(max(0, self.files.findData(str(dialog.new_file))))
+            self.files.setCurrentIndex(
+                max(0, self.files.findData(str(dialog.new_file)))
+            )
             self.message.setText("已另存 " + str(dialog.new_file))
 
     def media(self, library=False):
@@ -616,7 +686,9 @@ class StateManager(W.QDialog):
             source = self.manager.path(row["source"])
         else:
             source = self.work_path()
-        report = jobs.inspect(self.manager, source, runner=lambda *args: run_process(self, *args))
+        report = jobs.inspect(
+            self.manager, source, runner=lambda *args: run_process(self, *args)
+        )
         dialog = Output(self.manager, source, action, report, index, self)
         if dialog.exec_():
             self.kind.setCurrentIndex(0)
@@ -647,7 +719,11 @@ class StateManager(W.QDialog):
         index = self.selected()
         row = self.manager.rows[index]
         text, ok = W.QInputDialog.getText(
-            self, "步骤备注", "发布时优先使用此备注", W.QLineEdit.Normal, row.get("comment", "")
+            self,
+            "步骤备注",
+            "发布时优先使用此备注",
+            W.QLineEdit.Normal,
+            row.get("comment", ""),
         )
         if ok:
             self.manager.check()
@@ -709,7 +785,9 @@ class StateManager(W.QDialog):
     def select_shot(self, *args):
         task = self.shots.currentData()
         previous = (
-            self.department.currentText() if task and task.id == getattr(self, "_task_id", None) else ""
+            self.department.currentText()
+            if task and task.id == getattr(self, "_task_id", None)
+            else ""
         )
         self._task_id = task.id if task else None
         self.department.blockSignals(True)
@@ -737,7 +815,9 @@ class StateManager(W.QDialog):
             self.pre.setText(str(values["pre_handle"]))
             self.post.setText(str(values["post_handle"]))
             meta = dict(task.metadata.get_all_items())
-            for key, field in zip(("start_frame", "end_frame", "fps"), (self.start, self.end, self.fps)):
+            for key, field in zip(
+                ("start_frame", "end_frame", "fps"), (self.start, self.end, self.fps)
+            ):
                 field.setText(str(meta.get(key, "")))
         missing = "请在左侧选择任务" if self.workspace else "请先新建镜头"
         self.summary.setText(task_summary(task) if task else missing)
@@ -762,7 +842,9 @@ class StateManager(W.QDialog):
                     self.files.addItem(Path(path).name, str(Path(path).resolve()))
                     row = self.works.rowCount()
                     self.works.insertRow(row)
-                    for j, value in enumerate((Path(path).name, category.name, work.dcc, v.user, v.notes)):
+                    for j, value in enumerate(
+                        (Path(path).name, category.name, work.dcc, v.user, v.notes)
+                    ):
                         cell = W.QTableWidgetItem(str(value or ""))
                         cell.setToolTip(str(path) if j == 0 else cell.text())
                         self.works.setItem(row, j, cell)
@@ -818,7 +900,9 @@ class StateManager(W.QDialog):
 
     def locate(self):
         if self.workspace:
-            work, version = self.manager.project.find_work_by_absolute_path(str(self.work_path()))
+            work, version = self.manager.project.find_work_by_absolute_path(
+                str(self.work_path())
+            )
             if not work or not version:
                 raise ValueError("找不到工作版本")
             return self.workspace.locate(work, version)
@@ -849,8 +933,12 @@ class StateManager(W.QDialog):
             }
         )
         current = row.get("policy", "latest")
-        pos = list(options.values()).index(current) if current in options.values() else 0
-        name, ok = W.QInputDialog.getItem(self, "接收版本", work.name, list(options), pos, False)
+        pos = (
+            list(options.values()).index(current) if current in options.values() else 0
+        )
+        name, ok = W.QInputDialog.getItem(
+            self, "接收版本", work.name, list(options), pos, False
+        )
         if ok:
             self.manager.check()
             row["policy"] = options[name]
@@ -893,7 +981,9 @@ class StateManager(W.QDialog):
     def update_name(self, *args):
         try:
             task = self.task()
-            label = self.manager.work_label(task, self.cat.currentText(), self.label.text())
+            label = self.manager.work_label(
+                task, self.cat.currentText(), self.label.text()
+            )
             text = f"{task.name}_{self.cat.currentText()}_{label}_v###"
         except (KeyError, ValueError, OSError) as exc:
             text = str(exc)
@@ -905,11 +995,16 @@ class StateManager(W.QDialog):
             for i in range(self.departments.count())
             if self.departments.item(i).checkState() == QtCore.Qt.Checked
         ]
-        settings = dict(pre_handle=int(self.pre.text()), post_handle=int(self.post.text()))
+        settings = dict(
+            pre_handle=int(self.pre.text()), post_handle=int(self.post.text())
+        )
         if self.width_input.text() or self.height_input.text():
             if not self.width_input.text() or not self.height_input.text():
                 raise ValueError("请同时填写宽高，或同时留空以继承分辨率")
-            settings["resolution"] = [int(self.width_input.text()), int(self.height_input.text())]
+            settings["resolution"] = [
+                int(self.width_input.text()),
+                int(self.height_input.text()),
+            ]
         task = self.manager.shot(
             self.sequence.text(),
             self.shot.text(),
@@ -938,7 +1033,9 @@ class StateManager(W.QDialog):
         source = source or W.QFileDialog.getOpenFileName(self, "选择源文件")[0]
         if not source:
             return
-        dialog = Intake(self.manager, task, source, self.cat.currentText(), self.label.text(), self)
+        dialog = Intake(
+            self.manager, task, source, self.cat.currentText(), self.label.text(), self
+        )
         if dialog.exec_():
             self.label.setText(dialog.name.text())
             self.reload_all()
@@ -949,12 +1046,15 @@ class StateManager(W.QDialog):
     def queue(self, action):
         name = (
             self.files.currentData()
-            or W.QFileDialog.getOpenFileName(self, "选择已入库的工作版本", str(self.manager.root))[0]
+            or W.QFileDialog.getOpenFileName(
+                self, "选择已入库的工作版本", str(self.manager.root)
+            )[0]
         )
         if name:
             if (
                 self.scope.currentIndex() == 0
-                and self.manager.folder(self.task()) not in self.manager.path(name).parents
+                and self.manager.folder(self.task())
+                not in self.manager.path(name).parents
             ):
                 raise ValueError("选择的文件不属于当前镜头")
             self.manager.queue(name, action, self.dest.currentText())
@@ -1001,7 +1101,11 @@ class StateManager(W.QDialog):
         if errors:
             raise ValueError(" / ".join(errors))
         try:
-            self.manager.run(only, comment=self.batch.text(), runner=lambda *args: run_process(self, *args))
+            self.manager.run(
+                only,
+                comment=self.batch.text(),
+                runner=lambda *args: run_process(self, *args),
+            )
             self.batch.clear()
             self.message.setText("执行完成")
         finally:
@@ -1027,9 +1131,12 @@ class StateManager(W.QDialog):
             )
             spec = row.get("export")
             media = row.get("media")
-            changed = list(self.manager.changed_dependencies(row)) if spec or media else []
+            changed = (
+                list(self.manager.changed_dependencies(row)) if spec or media else []
+            )
             values = (
-                jobs.ACTIONS.get(row["action"]) or ("导出" if spec else "发布" if publish else "接收"),
+                jobs.ACTIONS.get(row["action"])
+                or ("导出" if spec else "发布" if publish else "接收"),
                 Path(row["source"]).name,
                 f"{jobs.FORMATS.get(media['format'], '?')}  ·  {media['name']}"
                 if media
@@ -1041,13 +1148,23 @@ class StateManager(W.QDialog):
                 f"F{media['frames']}" if media else "指定工作版" if publish else mode,
                 self.manager.status(row) if row["enabled"] else "停用",
                 Path(row.get("output", "")).name,
-                row.get("comment", "") or (spec["key"] if spec else media["camera"] if media else ""),
+                row.get("comment", "")
+                or (spec["key"] if spec else media["camera"] if media else ""),
             )
             for col, value in enumerate(values):
                 item = W.QTableWidgetItem(value)
-                item.setToolTip(row["source"] if col == 1 else row.get("output", "") if col == 5 else value)
+                item.setToolTip(
+                    row["source"]
+                    if col == 1
+                    else row.get("output", "")
+                    if col == 5
+                    else value
+                )
                 if spec:
-                    item.setToolTip(f"{spec['key']}  ·  {spec['start']}–{spec['end']}\n" + item.toolTip())
+                    item.setToolTip(
+                        f"{spec['key']}  ·  {spec['start']}–{spec['end']}\n"
+                        + item.toolTip()
+                    )
                 if media:
                     item.setToolTip(jobs.description(media) + "\n" + item.toolTip())
                 if col == 4 and changed:

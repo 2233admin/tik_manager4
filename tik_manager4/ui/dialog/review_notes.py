@@ -13,7 +13,11 @@ class ReviewNotes(W.QWidget):
     def __init__(self, panel):
         super().__init__(panel)
         self.panel = panel
-        self.file = Path(panel.manager.project.database_path) / "review_notes" / f"{panel.task.id}.json"
+        self.file = (
+            Path(panel.manager.project.database_path)
+            / "review_notes"
+            / f"{panel.task.id}.json"
+        )
         self.original = self.file.read_bytes() if self.file.exists() else None
         self.notes = json.loads(self.original) if self.original else {}
         if not isinstance(self.notes, dict) or not all(
@@ -25,7 +29,9 @@ class ReviewNotes(W.QWidget):
         bar.setContentsMargins(0, 0, 0, 0)
         self.bookmarks = W.QComboBox()
         self.bookmarks.setMinimumContentsLength(20)
-        self.bookmarks.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.bookmarks.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         self.bookmarks.activated.connect(self.jump)
         self.edit_button = button("添加批注", self.edit)
         bar.addWidget(self.bookmarks, 1)
@@ -38,12 +44,16 @@ class ReviewNotes(W.QWidget):
         for n in sorted(map(int, self.notes)):
             text = self.notes[str(n)]
             self.bookmarks.addItem(f"F{n}    {text}", n)
-            self.bookmarks.setItemData(self.bookmarks.count() - 1, text, QtCore.Qt.ToolTipRole)
+            self.bookmarks.setItemData(
+                self.bookmarks.count() - 1, text, QtCore.Qt.ToolTipRole
+            )
 
     def select_frame(self, current):
         index = self.bookmarks.findData(current)
         self.bookmarks.setCurrentIndex(max(0, index))
-        self.bookmarks.setToolTip(self.notes.get(str(current), "选择批注可跳到对应工程帧"))
+        self.bookmarks.setToolTip(
+            self.notes.get(str(current), "选择批注可跳到对应工程帧")
+        )
         self.edit_button.setText(f"{'编辑' if index > 0 else '批注'} F{current}")
 
     def jump(self, index):

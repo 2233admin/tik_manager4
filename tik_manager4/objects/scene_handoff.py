@@ -34,7 +34,9 @@ def executable(host):
 
         options = list(base.glob(pattern))
         if options:
-            return max(options, key=lambda p: tuple(map(int, re.findall(r"\d+", str(p)))))
+            return max(
+                options, key=lambda p: tuple(map(int, re.findall(r"\d+", str(p))))
+            )
     found = shutil.which(host)
     if found and Path(found).resolve().parent != Path.cwd().resolve():
         return Path(found)
@@ -44,7 +46,9 @@ def executable(host):
 def binding_options(scene, source, report):
     suffix = source.suffix.lower()
     options = []
-    managed = {Path(r["path"]).resolve() for r in report["refs"] if r["kind"] == "collection"}
+    managed = {
+        Path(r["path"]).resolve() for r in report["refs"] if r["kind"] == "collection"
+    }
     for ref in sorted(report["refs"], key=lambda r: r["kind"] != "collection"):
         # A USD cache may be only a component of a managed hierarchy. Replacing
         # just its path would leave static objects and ownership on the old USD.
@@ -53,10 +57,18 @@ def binding_options(scene, source, report):
         ext = Path(ref["path"]).suffix.lower()
         if ref.get("animated"):
             continue
-        if (suffix in USD and ext in USD) or (suffix == ext and ext in (".abc", ".blend")):
-            options.append((ref["key"], dict(kind=ref["kind"], key=ref["key"], old=ref["path"])))
+        if (suffix in USD and ext in USD) or (
+            suffix == ext and ext in (".abc", ".blend")
+        ):
+            options.append(
+                (ref["key"], dict(kind=ref["kind"], key=ref["key"], old=ref["path"]))
+            )
     if suffix in USD or (scene.suffix.lower() == ".blend" and suffix == ".abc"):
-        label = "新建受管集合" if scene.suffix.lower() == ".blend" else "新建独立 Sublayer 节点"
+        label = (
+            "新建受管集合"
+            if scene.suffix.lower() == ".blend"
+            else "新建独立 Sublayer 节点"
+        )
         options.append((label, dict(kind="new")))
     return options
 
@@ -127,12 +139,20 @@ def run_worker(request, runner=_run):
             env.update(TEMP=tmp, TMP=tmp, TMPDIR=tmp)
         # Keep graphics initialization on one thread in our private Windows
         # hython viewport. Concurrent OpenGL/Vulkan startup can crash H22.
-        if host == "hython" and request.get("action") == "Playblast" and os.name == "nt":
+        if (
+            host == "hython"
+            and request.get("action") == "Playblast"
+            and os.name == "nt"
+        ):
             env["HOUDINI_MAXTHREADS"] = "1"
         code = runner(command, env, None if request.get("media") else 240, log)
         result = job.with_suffix(".result")
         if code or not result.is_file():
-            tail = log.read_bytes()[-1400:].decode("utf-8", errors="replace") if log.exists() else ""
+            tail = (
+                log.read_bytes()[-1400:].decode("utf-8", errors="replace")
+                if log.exists()
+                else ""
+            )
             raise RuntimeError(f"{host} 未完成 ({code})\n{tail}")
         payload = json.loads(result.read_text(encoding="utf-8"))
         if "error" in payload:
@@ -200,7 +220,9 @@ def build_plan(manager, task, category, label, suffix, inputs, verify=True):
     check_spec(spec)
     target = manager.predict(task, category, label, "new" + suffix)
     if not target.stem.endswith("_v001") or target.exists():
-        raise ValueError("工作名已占用，请另取工作名。更新已有文件请用「检查场景与引用」。")
+        raise ValueError(
+            "工作名已占用，请另取工作名。更新已有文件请用「检查场景与引用」。"
+        )
     accepted = USD | ({".abc"} if suffix == ".blend" else set())
     choices = {path: row for row, path in received_inputs(manager, task, category)}
     if len(inputs) != len(set(inputs)):
@@ -215,13 +237,16 @@ def build_plan(manager, task, category, label, suffix, inputs, verify=True):
 
 
 def build_scene(manager, task, category, label, suffix, inputs, runner=_run):
-    """Create and reopen a private stage adjacent to the final file before Tik intake."""
+    """Reopen a staged file beside its destination before Tik intake."""
     plan = build_plan(manager, task, category, label, suffix, inputs)
     target, spec, hashes = plan
 
     def verify():
         manager.check()
-        if task.is_modified() or build_plan(manager, task, category, label, suffix, inputs) != plan:
+        if (
+            task.is_modified()
+            or build_plan(manager, task, category, label, suffix, inputs) != plan
+        ):
             raise RuntimeError("镜头或目录已发生变化，请刷新")
         for path, expected in hashes.items():
             if digest(path) != expected:
@@ -231,9 +256,16 @@ def build_scene(manager, task, category, label, suffix, inputs, runner=_run):
     stage = target.with_name(f"TIKstage_{uuid4().hex}{suffix}")
     stage.parent.mkdir(parents=True, exist_ok=True)
     try:
-        request = dict(scene=str(stage), build=spec, shot=task.name, inputs=[str(p) for p in inputs])
+        request = dict(
+            scene=str(stage),
+            build=spec,
+            shot=task.name,
+            inputs=[str(p) for p in inputs],
+        )
         report = run_worker(request, runner)
-        if not stage.is_file() or any(r[3] != "一致" for r in compare_spec(spec, report)):
+        if not stage.is_file() or any(
+            r[3] != "一致" for r in compare_spec(spec, report)
+        ):
             raise RuntimeError("重开后帧段、帧率或分辨率未通过检查")
         paths = {Path(ref["path"]).resolve() for ref in report["refs"]}
         if report["missing"] or not set(inputs).issubset(paths):
@@ -255,7 +287,9 @@ class SceneHandoff:
         self.path = manager.path(path)
         if self.path.suffix.lower() not in HOSTS:
             raise ValueError("请选择已入库的 .blend、.hip 或 .hiplc 工程")
-        self.work, self.version = manager.project.find_work_by_absolute_path(str(self.path))
+        self.work, self.version = manager.project.find_work_by_absolute_path(
+            str(self.path)
+        )
         if not self.work or not self.path.is_file():
             raise FileNotFoundError(self.path)
         self.task = self.work.parent_task
@@ -274,7 +308,7 @@ class SceneHandoff:
         return self.manager.path(self.path.parent / name)
 
     def apply(self, row, binding):
-        """Commit only a re-opened, validated stage; never save over the artist's work."""
+        """Commit the validated stage without overwriting an existing scene."""
         self.manager.check()
         if not self.report:
             raise ValueError("请先检查场景")
@@ -287,11 +321,15 @@ class SceneHandoff:
             raise ValueError("接收文件已被修改，请核对原发布版本")
         if digest(self.path) != self.signature:
             raise RuntimeError("源场景已修改，请重新检查")
-        if binding not in [data for _, data in binding_options(self.path, src, self.report)]:
+        if binding not in [
+            data for _, data in binding_options(self.path, src, self.report)
+        ]:
             raise ValueError("请选择兼容的场景引用")
         if binding["kind"] != "new" and Path(binding["old"]).resolve() == src:
             raise ValueError("场景已指向这一版，无需保存")
-        if binding["kind"] == "new" and any(Path(r["path"]).resolve() == src for r in self.report["refs"]):
+        if binding["kind"] == "new" and any(
+            Path(r["path"]).resolve() == src for r in self.report["refs"]
+        ):
             raise ValueError("该输入已经在场景中，请选择现有绑定")
         if self.work.get_last_version() != self.version or self.work.is_modified():
             raise RuntimeError("仅允许从最新工作版本更新，请刷新后重试")
@@ -329,7 +367,9 @@ class SceneHandoff:
 def export_product(source, spec, folder, runner=None):
     """Make a product in a private temporary folder before reserving a Tik publish."""
     target = Path(folder) / "product.usdc"
-    data = run_worker(dict(scene=str(source), export=spec, result_usd=str(target)), runner or _run)
+    data = run_worker(
+        dict(scene=str(source), export=spec, result_usd=str(target)), runner or _run
+    )
     if not target.is_file() or not data.get("prims"):
         raise ValueError("无有效 USD 输出")
     return target, data

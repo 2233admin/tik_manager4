@@ -1,4 +1,4 @@
-"""Cut timelines in OTIO JSON. Retain track metadata without a host-specific binary wheel."""
+"""Read and write OTIO cuts in JSON, preserving track metadata."""
 
 from copy import deepcopy
 from dataclasses import dataclass
@@ -22,7 +22,11 @@ def rational(value, fps):
 
 
 def span(start, duration, fps):
-    return dict(OTIO_SCHEMA="TimeRange.1", start_time=rational(start, fps), duration=rational(duration, fps))
+    return dict(
+        OTIO_SCHEMA="TimeRange.1",
+        start_time=rational(start, fps),
+        duration=rational(duration, fps),
+    )
 
 
 def node(schema, name, **fields):
@@ -51,7 +55,10 @@ def new(name, fps, start=1):
 
 def clip(name, ref, duration, fps, offset=0, meta=None):
     item = node(
-        "Clip.2", name, media_references={"DEFAULT_MEDIA": ref}, active_media_reference_key="DEFAULT_MEDIA"
+        "Clip.2",
+        name,
+        media_references={"DEFAULT_MEDIA": ref},
+        active_media_reference_key="DEFAULT_MEDIA",
     )
     item["source_range"] = span(offset, duration, fps)
     item["metadata"][TAG] = meta or {}
@@ -69,12 +76,14 @@ def is_gap(item):
 
 
 def with_sound(timeline):
-    """Mirror the final picture cuts for clips with embedded sound. Keep existing tracks intact."""
+    """Add embedded audio for picture cuts while preserving existing tracks."""
     tracks = timeline["tracks"]["children"]
     if len(tracks) != 1 or tracks[0]["kind"] != "Video":
         return timeline
     cuts = tracks[0]["children"]
-    if not any(item.get("metadata", {}).get(TAG, {}).get("embedded_audio") for item in cuts):
+    if not any(
+        item.get("metadata", {}).get(TAG, {}).get("embedded_audio") for item in cuts
+    ):
         return timeline
     sound = []
     for item in cuts:
@@ -88,7 +97,9 @@ def with_sound(timeline):
             src = timing(item)
             sound.append(gap(src.duration, src.fps))
     result = deepcopy(timeline)
-    result["tracks"]["children"].append(node("Track.1", "A1", kind="Audio", children=sound))
+    result["tracks"]["children"].append(
+        node("Track.1", "A1", kind="Audio", children=sound)
+    )
     return result
 
 
@@ -115,7 +126,9 @@ def frame_rate(timeline):
     for track in timeline["tracks"]["children"]:
         if track.get("kind") == "Video":
             for item in track["children"]:
-                source = item.get("source_range") or reference(item).get("available_range")
+                source = item.get("source_range") or reference(item).get(
+                    "available_range"
+                )
                 if source:
                     return rate(source["duration"])
     raise ValueError("时间线缺少帧率")
@@ -154,7 +167,8 @@ class Timing:
 
     def source_index(self, position, timeline_rate):
         return self.offset + min(
-            self.duration - 1, max(0, int(position * self.fps / timeline_rate + 0.000001))
+            self.duration - 1,
+            max(0, int(position * self.fps / timeline_rate + 0.000001)),
         )
 
 
@@ -235,7 +249,9 @@ def media_path(item, root, index=0):
     ref = reference(item)
     if "target_url_base" in ref:
         frame = sequence_frame(item, index)
-        number = ("-" if frame < 0 else "") + str(abs(frame)).zfill(ref.get("frame_zero_padding", 0))
+        number = ("-" if frame < 0 else "") + str(abs(frame)).zfill(
+            ref.get("frame_zero_padding", 0)
+        )
         name = ref["name_prefix"] + number + ref["name_suffix"]
         if any(t in name for t in ("/", "\\", ":", "\x00")):
             raise ValueError("序列帧文件名不能包含目录")
@@ -295,7 +311,10 @@ def validate_review(item):
         raise ValueError("审片记录无效")
     for note in history:
         if (
-            not all(isinstance(note[key], str) for key in ("time", "status", "author", "note"))
+            not all(
+                isinstance(note[key], str)
+                for key in ("time", "status", "author", "note")
+            )
             or type(note["frame"]) is not int
         ):
             raise ValueError("审片意见格式无效")
@@ -333,7 +352,10 @@ def validate(timeline):
                 for ref in refs(item):
                     if not ref or ref.get("OTIO_SCHEMA") == "MissingReference.1":
                         continue
-                    if ref["OTIO_SCHEMA"] not in ("ExternalReference.1", "ImageSequenceReference.1"):
+                    if ref["OTIO_SCHEMA"] not in (
+                        "ExternalReference.1",
+                        "ImageSequenceReference.1",
+                    ):
                         raise ValueError("请使用外部文件或图像序列引用")
                     if ref["OTIO_SCHEMA"] == "ImageSequenceReference.1":
                         if (
@@ -378,7 +400,10 @@ def write(timeline, path, root, absolute=False):
     data = relocate(timeline, root, path.parent, absolute=absolute, external=True)
     temp = path.with_suffix(f".{uuid4().hex}.tmp")
     try:
-        temp.write_text(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+        temp.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+        )
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)

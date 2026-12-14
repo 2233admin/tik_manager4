@@ -29,10 +29,14 @@ def add_current(review, view, trimmed=False):
         if view.choice.currentIndex() < 0 or view.original():
             raise ValueError("请选择项目内的审片版本")
         entry = view.items[view.choice.currentIndex()]
-        item = make_clip(review.manager, review.task, entry, review.span if trimmed else None)
+        item = make_clip(
+            review.manager, review.task, entry, review.span if trimmed else None
+        )
         lists = Playlists(review.manager.project)
         names = [record["timeline"]["name"] for record in lists.lists.values()]
-        title, ok = W.QInputDialog.getItem(review, "加入播放列表", "选择列表或输入新名称", names, 0, True)
+        title, ok = W.QInputDialog.getItem(
+            review, "加入播放列表", "选择列表或输入新名称", names, 0, True
+        )
         if not ok or not title.strip():
             return
         if title in names:
@@ -81,7 +85,10 @@ class PlaylistView(W.QWidget):
             ("导出便携 OTIO（相对路径）…", lambda: self.export(False)),
         ]
         if owner.workspace.host.tik.dcc.name.lower() == "blender":
-            exchange += [("送到新剪辑场景", self.send), ("读取当前剪辑场景", self.receive)]
+            exchange += [
+                ("送到新剪辑场景", self.send),
+                ("读取当前剪辑场景", self.receive),
+            ]
         owner.line(
             layout,
             "播放列表",
@@ -142,7 +149,9 @@ class PlaylistView(W.QWidget):
         column.addWidget(self.note)
         self.status = W.QComboBox()
         self.status.addItems(self.library.statuses)
-        owner.line(column, self.status, ("保存意见", self.review), ("定位审片", self.locate))
+        owner.line(
+            column, self.status, ("保存意见", self.review), ("定位审片", self.locate)
+        )
         split.addWidget(left)
         self.player = PlaylistPlayer(self)
         split.addWidget(self.player)
@@ -160,7 +169,9 @@ class PlaylistView(W.QWidget):
         control = button(text, lambda: None)
         menu = W.QMenu(control)
         for label, fn in actions:
-            menu.addAction(label).triggered.connect(lambda checked=False, action=fn: self.owner.safe(action))
+            menu.addAction(label).triggered.connect(
+                lambda checked=False, action=fn: self.owner.safe(action)
+            )
         control.setMenu(menu)
         return control
 
@@ -257,21 +268,32 @@ class PlaylistView(W.QWidget):
         for i, (a, b, item, src) in enumerate(self.parts):
             gap = ed.is_gap(item)
             path = ed.media_path(item, self.manager.root, src.offset)
-            label = "空段" if gap else item.get("name") or (path.name if path else "离线")
+            label = (
+                "空段" if gap else item.get("name") or (path.name if path else "离线")
+            )
             meta = item.get("metadata", {}).get(ed.TAG, {})
-            status = "" if gap else meta.get("status", "待审") if path and path.is_file() else "离线"
+            status = (
+                ""
+                if gap
+                else meta.get("status", "待审")
+                if path and path.is_file()
+                else "离线"
+            )
             if not item.get("enabled", True):
                 status = "停用"
             for j, text in enumerate([label, str(b - a), status, f"{a} – {b - 1}"]):
                 field = W.QTableWidgetItem(text)
                 if path:
                     field.setToolTip(
-                        f"{path}\n媒体入点 {src.offset}  ·  出点 {src.offset + src.duration - 1}"
+                        f"{path}\n媒体入点 {src.offset}  ·  "
+                        f"出点 {src.offset + src.duration - 1}"
                     )
                 self.table.setItem(i, j, field)
         self.table.blockSignals(False)
         duration = self.parts[-1][1] - self.parts[0][0] if self.parts else 0
-        self.caption.setText(f"{duration} 帧  ·  {self.fps:g} fps" if self.key else "新建列表或导入 OTIO")
+        self.caption.setText(
+            f"{duration} 帧  ·  {self.fps:g} fps" if self.key else "新建列表或导入 OTIO"
+        )
         if self.parts and frame is None:
             frame = self.parts[min(max(0, row), len(self.parts) - 1)][0]
         self.player.reset(self.parts, self.fps, frame)
@@ -285,8 +307,12 @@ class PlaylistView(W.QWidget):
         self.table.blockSignals(False)
         if self.previous and self.note.text():
             self.drafts[self.previous] = self.note.text()
-        info = self.parts[row][2].get("metadata", {}).get(ed.TAG, {}) if row >= 0 else {}
-        self.previous = (self.key, self.track, info.get("occurrence", row)) if row >= 0 else None
+        info = (
+            self.parts[row][2].get("metadata", {}).get(ed.TAG, {}) if row >= 0 else {}
+        )
+        self.previous = (
+            (self.key, self.track, info.get("occurrence", row)) if row >= 0 else None
+        )
         self.note.setText(self.drafts.pop(self.previous, ""))
         self.history.clear()
         if row < 0:
@@ -294,7 +320,8 @@ class PlaylistView(W.QWidget):
         self.status.setCurrentText(info.get("status", "待审"))
         self.history.setPlainText(
             "\n".join(
-                f"{x['time'][:10]}  {x['author']}  ·  F{x['frame']}  ·  {x['status']}  {x['note']}"
+                f"{x['time'][:10]}  {x['author']}  ·  F{x['frame']}  ·  "
+                f"{x['status']}  {x['note']}"
                 for x in reversed(info.get("history", []))
             )
         )
@@ -307,7 +334,9 @@ class PlaylistView(W.QWidget):
 
     def rename(self):
         current = self.library.timeline(self.key)["name"]
-        name, ok = W.QInputDialog.getText(self, "重命名列表", "名称", W.QLineEdit.Normal, current)
+        name, ok = W.QInputDialog.getText(
+            self, "重命名列表", "名称", W.QLineEdit.Normal, current
+        )
         if ok:
             self.library.rename(self.key, name)
             self.lists.setItemText(self.lists.currentIndex(), name.strip())
@@ -315,7 +344,9 @@ class PlaylistView(W.QWidget):
     def start_frame(self):
         timeline = self.library.timeline(self.key)
         old = (timeline.get("global_start_time") or {}).get("value", 0)
-        value, ok = W.QInputDialog.getInt(self, "时间码", "时间线起始帧", round(old), -10000000, 10000000)
+        value, ok = W.QInputDialog.getInt(
+            self, "时间码", "时间线起始帧", round(old), -10000000, 10000000
+        )
         if ok:
             self.library.set_start(self.key, value)
             self.populate()
@@ -335,7 +366,9 @@ class PlaylistView(W.QWidget):
     def delete(self):
         name = self.library.timeline(self.key)["name"]
         if (
-            W.QMessageBox.question(self, "删除列表", f"删除「{name}」及其审片记录？媒体文件将保留。")
+            W.QMessageBox.question(
+                self, "删除列表", f"删除「{name}」及其审片记录？媒体文件将保留。"
+            )
             == W.QMessageBox.Yes
         ):
             self.library.delete(self.key)
@@ -347,7 +380,9 @@ class PlaylistView(W.QWidget):
         if not self.key:
             self.create()
         if self.key:
-            item = make_clip(self.manager, self.task, self.entries[self.media.currentIndex()])
+            item = make_clip(
+                self.manager, self.task, self.entries[self.media.currentIndex()]
+            )
             self.library.append(self.key, item)
             self.populate(len(self.parts))
 
@@ -362,8 +397,13 @@ class PlaylistView(W.QWidget):
         dialog.setWindowTitle("片段裁切")
         form = W.QFormLayout(dialog)
         first, last = W.QSpinBox(), W.QSpinBox()
-        for field, value in ((first, src.offset), (last, src.offset + src.duration - 1)):
-            field.setRange(0, ed.MAX_FRAMES - 1 if ed.is_gap(item) else src.capacity - 1)
+        for field, value in (
+            (first, src.offset),
+            (last, src.offset + src.duration - 1),
+        ):
+            field.setRange(
+                0, ed.MAX_FRAMES - 1 if ed.is_gap(item) else src.capacity - 1
+            )
             field.setValue(value)
         first.setEnabled(not ed.is_gap(item))
         form.addRow("媒体入点（从 0 起）", first)
@@ -411,7 +451,10 @@ class PlaylistView(W.QWidget):
 
     def remove(self):
         index = self.row
-        if W.QMessageBox.question(self, "移除片段", "移除所选片段？媒体文件将保留。") == W.QMessageBox.Yes:
+        if (
+            W.QMessageBox.question(self, "移除片段", "移除所选片段？媒体文件将保留。")
+            == W.QMessageBox.Yes
+        ):
             self.library.remove(self.key, index)
             self.populate(index)
 
@@ -422,9 +465,13 @@ class PlaylistView(W.QWidget):
         if ed.is_gap(item):
             raise ValueError("请选择可关联的媒体片段")
         if "target_url_base" in ed.reference(item):
-            path = W.QFileDialog.getExistingDirectory(self, "关联序列帧目录", str(self.manager.root))
+            path = W.QFileDialog.getExistingDirectory(
+                self, "关联序列帧目录", str(self.manager.root)
+            )
         else:
-            path = W.QFileDialog.getOpenFileName(self, "关联本地文件", str(self.manager.root))[0]
+            path = W.QFileDialog.getOpenFileName(
+                self, "关联本地文件", str(self.manager.root)
+            )[0]
         if path:
             self.library.relink(self.key, self.track, row, path)
             self.populate(row, frame=self.player.slider.value())
@@ -444,7 +491,11 @@ class PlaylistView(W.QWidget):
         self.owner.message.setText("已记录当前帧的意见")
 
     def locate(self):
-        task, path, frame = self.player.task, self.player.view.current(), self.player.view.frame
+        task, path, frame = (
+            self.player.task,
+            self.player.view.current(),
+            self.player.view.frame,
+        )
         if not task or not path:
             raise ValueError("片段未关联本项目的镜头")
         workspace = self.owner.workspace
@@ -461,7 +512,11 @@ class PlaylistView(W.QWidget):
 
     def dragEnterEvent(self, event):
         urls = event.mimeData().urls()
-        if len(urls) == 1 and urls[0].isLocalFile() and urls[0].toLocalFile().lower().endswith(".otio"):
+        if (
+            len(urls) == 1
+            and urls[0].isLocalFile()
+            and urls[0].toLocalFile().lower().endswith(".otio")
+        ):
             event.setDropAction(Qt.CopyAction)
             event.accept()
 
@@ -478,7 +533,9 @@ class PlaylistView(W.QWidget):
         except PermissionError:
             if (
                 W.QMessageBox.question(
-                    self, "外部素材", "时间线引用项目外的本地文件。确认来源可信并关联这些文件？"
+                    self,
+                    "外部素材",
+                    "时间线引用项目外的本地文件。确认来源可信并关联这些文件？",
                 )
                 != W.QMessageBox.Yes
             ):
@@ -491,7 +548,10 @@ class PlaylistView(W.QWidget):
         if not absolute:
             name += "_relative"
         path = W.QFileDialog.getSaveFileName(
-            self, "导出剪辑", str(self.manager.root / (name + ".otio")), "OpenTimelineIO (*.otio)"
+            self,
+            "导出剪辑",
+            str(self.manager.root / (name + ".otio")),
+            "OpenTimelineIO (*.otio)",
         )[0]
         if path:
             self.library.export(self.key, path, absolute=absolute)

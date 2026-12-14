@@ -15,7 +15,7 @@ SEQUENCE = re.compile(r"^(.*?[_.\-])(-?\d{3,8})$")
 
 
 def product(path):
-    """Read a Tik output's exact frame map. Unmanaged media keeps its original timing."""
+    """Read a Tik frame map or retain the timing of unmanaged media."""
     manifest = path.parent / MANIFEST
     if not manifest.is_file():
         return {}
@@ -27,7 +27,11 @@ def product(path):
             return {}
         settings = data["settings"]
         rate = settings["fps"]
-        if not math.isfinite(rate) or not 0 < rate <= 240 or data["frames"] != frames(settings["frames"]):
+        if (
+            not math.isfinite(rate)
+            or not 0 < rate <= 240
+            or data["frames"] != frames(settings["frames"])
+        ):
             raise ValueError
         return {
             "indices": {n: i for i, n in enumerate(data["frames"])},
@@ -39,7 +43,7 @@ def product(path):
 
 
 def collect(manager, task):
-    """Enumerate ordinary files and group frame sequences without grouping v001 versions."""
+    """Group numbered frames while keeping versions like v001 separate."""
     singles, groups = [], {}
     visited = set()
     for role in ("Review", "Render"):
@@ -51,7 +55,9 @@ def collect(manager, task):
             if (
                 ext not in MOVIES | STILLS
                 or not path.is_file()
-                or any(p.startswith(".tik-output-") for p in path.relative_to(folder).parts)
+                or any(
+                    p.startswith(".tik-output-") for p in path.relative_to(folder).parts
+                )
             ):
                 continue
             try:
@@ -72,7 +78,8 @@ def collect(manager, task):
             path = next(iter(sequence.values()))
             singles.append((role, path.name, path))
         else:
-            name = f"{group.relative_to(folder).as_posix()}  [{min(sequence)}–{max(sequence)}]"
+            relative = group.relative_to(folder).as_posix()
+            name = f"{relative}  [{min(sequence)}–{max(sequence)}]"
             singles.append((role, name, sequence))
     return sorted(singles, key=lambda item: (item[0], item[1].casefold()))
 
@@ -103,7 +110,9 @@ def probe(path):
         raise ValueError("文件没有视频流")
     fps = float(Fraction(stream["avg_frame_rate"]))
     duration = stream.get("nb_frames", "N/A")
-    count = int(duration) if duration != "N/A" else round(float(stream["duration"]) * fps)
+    count = (
+        int(duration) if duration != "N/A" else round(float(stream["duration"]) * fps)
+    )
     sound = any(s["codec_type"] == "audio" for s in streams)
     return fps, count, sound, [stream["width"], stream["height"]]
 
@@ -127,7 +136,7 @@ def sequence_ref(paths, root, fps):
         start_frame=first,
         frame_step=step,
         frame_zero_padding=len(match[2].lstrip("-")),
-        # OTIO divides the reference rate by the filename increment to get images per second.
+        # OTIO computes the image rate as reference rate / frame step.
         rate=fps * step,
         missing_frame_policy="error",
         available_range=ed.span(0, len(numbers), fps),
@@ -185,7 +194,13 @@ def make_clip(manager, task, entry, selection=None):
             target_url=path.relative_to(manager.root).as_posix(),
             available_range=ed.span(0, count, fps),
         )
-    meta = dict(task_id=task.id, task_path=task.parent_sub.path, role=role, label=label, first=first)
+    meta = dict(
+        task_id=task.id,
+        task_path=task.parent_sub.path,
+        role=role,
+        label=label,
+        first=first,
+    )
     if sound:
         meta["embedded_audio"] = True
     if size:
@@ -206,7 +221,11 @@ def make_clip(manager, task, entry, selection=None):
         ):
             raise ValueError("当前帧段无法连续播放，请选连续帧段或添加完整版本")
         start, duration = picks[0], len(picks)
-    name = path.stem if path.stem.startswith(task.name + "_") else task.name + " · " + path.stem
+    name = (
+        path.stem
+        if path.stem.startswith(task.name + "_")
+        else task.name + " · " + path.stem
+    )
     return ed.clip(name, ref, duration, fps, start, meta)
 
 

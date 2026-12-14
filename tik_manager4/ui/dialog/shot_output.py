@@ -26,7 +26,12 @@ class Output(W.QDialog):
 
     def __init__(self, manager, source, action, report, index=None, parent=None):
         super().__init__(parent)
-        self.manager, self.source, self.action, self.index = manager, source, action, index
+        self.manager, self.source, self.action, self.index = (
+            manager,
+            source,
+            action,
+            index,
+        )
         self.host = jobs.host_for(source)
         self.work, _, _ = manager.resolve({"source": str(source)})
         task = self.work.parent_task
@@ -52,13 +57,20 @@ class Output(W.QDialog):
         self.label = W.QLineEdit(saved.get("name", "Viewport" if play else "Beauty"))
         self.label.setMaxLength(48)
         self.layer, self.camera = W.QComboBox(), W.QComboBox()
-        self.layer.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.camera.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.layer.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.camera.setSizeAdjustPolicy(
+            W.QComboBox.AdjustToMinimumContentsLengthWithIcon
+        )
         if blender:
             for name, enabled in self.options["layers"]:
-                self.layer.addItem(name + ("" if enabled else "  ·  工程中已关闭"), name)
+                self.layer.addItem(
+                    name + ("" if enabled else "  ·  工程中已关闭"), name
+                )
             active = next(
-                (name for name, enabled in self.options["layers"] if enabled), self.layer.currentData()
+                (name for name, enabled in self.options["layers"] if enabled),
+                self.layer.currentData(),
             )
             self.layer.setCurrentIndex(self.layer.findData(saved.get("layer", active)))
             if not play and index is None and self.layer.count() > 1:
@@ -66,9 +78,12 @@ class Output(W.QDialog):
                 self.layer.insertSeparator(self.layer.count())
                 enabled = [name for name, use in layers if use]
                 if enabled:
-                    self.layer.addItem(f"全部已启用层  ·  分为 {len(enabled)} 步", enabled)
+                    self.layer.addItem(
+                        f"全部已启用层  ·  分为 {len(enabled)} 步", enabled
+                    )
                 self.layer.addItem(
-                    f"所有视图层（含关闭层）  ·  分为 {len(layers)} 步", [n for n, _ in layers]
+                    f"所有视图层（含关闭层）  ·  分为 {len(layers)} 步",
+                    [n for n, _ in layers],
                 )
         else:
             for path, cameras in self.options["sources"].items():
@@ -128,9 +143,14 @@ class Output(W.QDialog):
         start, end = map(int, report["range"])
         first = start if shot["start_frame"] is None else int(shot["start_frame"])
         last = end if shot["end_frame"] is None else int(shot["end_frame"])
-        head, tail = first - (shot["pre_handle"] or 0), last + (shot["post_handle"] or 0)
+        head, tail = (
+            first - (shot["pre_handle"] or 0),
+            last + (shot["post_handle"] or 0),
+        )
         current = str(self.options["current"])
-        self.range = W.QLineEdit(saved.get("frames", f"{first}-{last}" if play else current))
+        self.range = W.QLineEdit(
+            saved.get("frames", f"{first}-{last}" if play else current)
+        )
         self.range.setToolTip("例如 59-99、59-99x4,84 或 84")
         spans = W.QComboBox()
         spans.addItem("套用帧段…", "")
@@ -194,7 +214,9 @@ class Output(W.QDialog):
         if self.host == "blender":
             self.camera.addItems(self.options["cameras"])
         else:
-            self.camera.addItems(self.options["sources"].get(self.layer.currentData(), []))
+            self.camera.addItems(
+                self.options["sources"].get(self.layer.currentData(), [])
+            )
         if selected:
             self.camera.setCurrentText(selected)
 
@@ -219,7 +241,11 @@ class Output(W.QDialog):
             audio=self.audio.isEnabled() and self.audio.isChecked(),
         )
         values["layer" if self.host == "blender" else "node"] = self.layer.currentData()
-        extra = [key for key, check in self.passes.items() if check.isEnabled() and check.isChecked()]
+        extra = [
+            key
+            for key, check in self.passes.items()
+            if check.isEnabled() and check.isChecked()
+        ]
         if extra:
             values["passes"] = extra
         return values
@@ -227,7 +253,8 @@ class Output(W.QDialog):
     def update_preview(self, *_):
         engine = self.engine.currentData()
         self.samples.setEnabled(
-            engine in ("cycles", "karma") or (engine == "scene" and self.options.get("engine") == "CYCLES")
+            engine in ("cycles", "karma")
+            or (engine == "scene" and self.options.get("engine") == "CYCLES")
         )
         if self.passes:
             enabled = self.format.currentData() == "multi" and self.samples.isEnabled()
@@ -239,17 +266,24 @@ class Output(W.QDialog):
         self.save.setEnabled(False)
         try:
             if not self.layer.currentData() or not self.camera.currentText():
-                raise ValueError("请选择可用的视图层或场景输出及相机。Karma 需要含相机的 Solaris 输出。")
+                raise ValueError(
+                    "请选择可用的视图层或场景输出及相机。"
+                    "Karma 需要含相机的 Solaris 输出。"
+                )
             steps = jobs.layer_steps(self.settings())
             spec = steps[0]
             numbers = jobs.validate(self.source, self.action, spec)
             row = dict(action=self.action, media=spec)
             parent = jobs.base_path(self.manager, self.work, row)
             folder = jobs.next_folder(parent)
-            text = f"{len(numbers)} 帧  ·  {folder.relative_to(self.manager.root).as_posix()}"
+            relative = folder.relative_to(self.manager.root).as_posix()
+            text = f"{len(numbers)} 帧  ·  {relative}"
             if isinstance(self.layer.currentData(), list):
-                text = f"{len(steps)} 层 × {len(numbers)} 帧  ·  分别加入队列\n" + "   /   ".join(
-                    f"{item['name']} → {item['layer']}" for item in steps
+                text = (
+                    f"{len(steps)} 层 × {len(numbers)} 帧  ·  分别加入队列\n"
+                    + "   /   ".join(
+                        f"{item['name']} → {item['layer']}" for item in steps
+                    )
                 )
             if self.index is not None and not self.another.isChecked():
                 old = self.manager.rows[self.index]

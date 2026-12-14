@@ -23,7 +23,9 @@ class OutputProgress(W.QDialog):
         self.last = -1
         self.setMinimumWidth(560)
         self.setWindowTitle(
-            ("本地渲染" if request["action"] == "Render" else "视口拍屏") + "  ·  " + self.spec["name"]
+            ("本地渲染" if request["action"] == "Render" else "视口拍屏")
+            + "  ·  "
+            + self.spec["name"]
         )
         layout = W.QVBoxLayout(self)
         for line in (Path(request["scene"]).name, description(self.spec)):
@@ -67,14 +69,18 @@ class OutputProgress(W.QDialog):
         if self.preview.pixmap:
             self.image.setPixmap(
                 self.preview.pixmap.scaled(
-                    self.image.size(), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation
+                    self.image.size(),
+                    QtCore.Qt.KeepAspectRatio,
+                    QtCore.Qt.SmoothTransformation,
                 )
             )
 
     def update_frame(self, index, total, frame, done):
         self.bar.setRange(0, total)
         self.bar.setValue(index + int(done))
-        self.counter.setText(f"{'已完成' if done else '处理中'}  F{frame}    ·    {index + 1} / {total}")
+        self.counter.setText(
+            f"{'已完成' if done else '处理中'}  F{frame}    ·    {index + 1} / {total}"
+        )
         if self.last < 0:
             self.image.setText(f"正在处理 F{frame}…")
         previous = index if done else index - 1
