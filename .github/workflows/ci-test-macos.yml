@@ -4,6 +4,7 @@
 name: Test all (macOS)
 
 on:
+  workflow_dispatch:
   push:
     branches: [ "main", "dev" ]
   pull_request:
@@ -12,7 +13,9 @@ on:
 jobs:
   build:
 
-    runs-on: macos-latest
+    # Keep Apple Silicon for pull requests and manual runs. Fork pushes use
+    # a separate hosted pool when the arm64 queue is saturated.
+    runs-on: ${{ github.event_name == 'push' && github.event.repository.fork && 'macos-15-intel' || 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
